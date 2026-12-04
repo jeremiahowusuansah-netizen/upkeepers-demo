@@ -23,6 +23,7 @@
     if (status === 403) return 'Dat mag niet met dit account.';
     if (code === 'over_email_send_rate_limit' || status === 429) return 'Er zijn net veel codes verstuurd. Wacht een minuut en probeer het opnieuw.';
     if (code === 'validation_failed' || code === 'email_address_invalid') return 'Dit e-mailadres klopt niet.';
+    if (code === 'otp_disabled' || code === 'signup_disabled') return 'Dit e-mailadres kennen we nog niet. Ga terug en kies Begin met je woning.';
     if (status === 401) return 'Je bent uitgelogd. Log opnieuw in.';
     return 'Er ging iets mis. Probeer het zo nog eens.';
   }
@@ -81,9 +82,12 @@
 
     // Stap 1 van inloggen: stuur een code naar dit adres. Bestaat het account nog niet, dan wordt het gemaakt
     // met deze gegevens (naam, telefoon, postcode, huisnummer); de database zet ze in de tabel leden.
-    stuurCode: (email, gegevens) => vraag('/auth/v1/otp', {
+    // Met bestaand (Ik heb al een account) wordt er geen account gemaakt: een onbekend adres krijgt een duidelijke zin.
+    stuurCode: (email, gegevens, bestaand) => vraag('/auth/v1/otp', {
       method: 'POST',
-      body: { email: String(email || '').trim(), create_user: true, data: gegevens || {} }
+      body: bestaand
+        ? { email: String(email || '').trim(), create_user: false }
+        : { email: String(email || '').trim(), create_user: true, data: gegevens || {} }
     }),
 
     // Stap 2: controleer de code. Daarna is het lid ingelogd en weet de app of het een beheerder is.
@@ -100,6 +104,39 @@
     uitloggen: async () => {
       try { await vraag('/auth/v1/logout', { method: 'POST', ingelogd: true }); } catch (e) {}
       bewaar(null);
+    },
+
+    // Het ingelogde lid zelf: de rij uit leden (naam, telefoon, postcode, huisnummer en wat er nog bij komt),
+    // plus het mailadres uit de sessie. select=* zodat een nieuwe kolom dit niet breekt zolang hij nog niet bestaat.
+    mijnGegevens: async () => {
+      const rijen = await vraag('/rest/v1/leden?select=*&id=eq.' + encodeURIComponent((sessie && sessie.id) || ''), { ingelogd: true });
+      return Object.assign({}, (rijen && rijen[0]) || {}, { email: (sessie && sessie.email) || '' });
+    },
+
+    // Een schakelaar onder Meldingen in Account: bewaart de keuze bij het lid (supabase/02-voorkeuren.sql).
+    bewaarMelding: (kolom, aan) => {
+      if (!['melding_herinnering', 'melding_onderweg', 'seizoenstips'].includes(kolom)) return Promise.reject(new Error(melding(400)));
+      return vraag('/rest/v1/leden?id=eq.' + encodeURIComponent((sessie && sessie.id) || ''), {
+        method: 'PATCH', ingelogd: true, prefer: 'return=minimal', body: { [kolom]: !!aan }
+      });
+    },
+
+    // Het adres bij postcode en huisnummer, uit de gratis PDOK Locatieserver van de overheid (geen sleutel nodig).
+    // Geeft { straat, nummer, plaats } terug, of null als er niets is gevonden; gooit een fout als PDOK niet antwoordt.
+    zoekAdres: async (postcode, huisnummer) => {
+      const pc = String(postcode || '').replace(/\s/g, '').toUpperCase();
+      const hn = String(huisnummer || '').trim().match(/^(\d{1,5})(.*)$/);
+      if (!/^\d{4}[A-Z]{2}$/.test(pc) || !hn) return null;
+      const extra = hn[2].replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+      const adres = 'https://api.pdok.nl/bzk/locatieserver/search/v3_1/free?q=' + encodeURIComponent('postcode:' + pc + ' and huisnummer:' + hn[1])
+        + '&fq=type:adres&rows=50&fl=straatnaam,huisnummer,huisletter,huisnummertoevoeging,woonplaatsnaam';
+      let res;
+      try { res = await fetch(adres); } catch (e) { throw new Error(melding(0)); }
+      if (!res.ok) throw new Error(melding(res.status));
+      const docs = (((await res.json().catch(() => ({}))) || {}).response || {}).docs || [];
+      const d = docs.find((x) => ((x.huisletter || '') + (x.huisnummertoevoeging || '')).toUpperCase() === extra);
+      if (!d) return null;
+      return { straat: d.straatnaam, nummer: d.huisnummer + (d.huisletter || '') + (d.huisnummertoevoeging ? '-' + d.huisnummertoevoeging : ''), plaats: d.woonplaatsnaam };
     },
 
     // Een melding uit het scherm Klus melden. Geeft het klusnummer terug, zoals KL-2026-0007.
