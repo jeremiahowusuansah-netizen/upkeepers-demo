@@ -1,0 +1,158 @@
+// echt.js: koppelt de goedgekeurde schermen aan de echte basis (Supabase).
+// Zonder adres en sleutel in config.js doet dit bestand niets, en blijft de app het prototype.
+// Geen extra pakketten: alleen fetch naar de openbare Auth- en REST-adressen van Supabase.
+(function () {
+  const C = window.UPK_CONFIG || {};
+  if (!C.url || !C.sleutel) return;
+
+  const BASIS = C.url.replace(/\/+$/, '');
+  const SESSIE = 'upk-sessie';
+  let sessie = lees();
+
+  function lees() { try { return JSON.parse(localStorage.getItem(SESSIE) || 'null'); } catch (e) { return null; } }
+  function bewaar(s) {
+    sessie = s;
+    try { if (s) localStorage.setItem(SESSIE, JSON.stringify(s)); else localStorage.removeItem(SESSIE); } catch (e) {}
+  }
+
+  // Foutmeldingen in gewone taal: wat iemand merkt, niet wat het veroorzaakt.
+  function melding(status, data) {
+    const code = (data && (data.error_code || data.code || data.error)) || '';
+    if (status === 0) return 'Geen verbinding. Probeer het zo nog eens.';
+    if (code === 'otp_expired' || code === 'invalid_grant') return 'Deze code klopt niet of is verlopen. Vraag een nieuwe aan.';
+    if (status === 403) return 'Dat mag niet met dit account.';
+    if (code === 'over_email_send_rate_limit' || status === 429) return 'Er zijn net veel codes verstuurd. Wacht een minuut en probeer het opnieuw.';
+    if (code === 'validation_failed' || code === 'email_address_invalid') return 'Dit e-mailadres klopt niet.';
+    if (status === 401) return 'Je bent uitgelogd. Log opnieuw in.';
+    return 'Er ging iets mis. Probeer het zo nog eens.';
+  }
+
+  async function vraag(pad, opt) {
+    opt = opt || {};
+    const headers = { apikey: C.sleutel, 'Content-Type': 'application/json' };
+    if (opt.prefer) headers.Prefer = opt.prefer;
+    if (opt.ingelogd) headers.Authorization = 'Bearer ' + (await token());
+    let res;
+    try {
+      res = await fetch(BASIS + pad, { method: opt.method || 'GET', headers, body: opt.body ? JSON.stringify(opt.body) : undefined });
+    } catch (e) {
+      throw new Error(melding(0));
+    }
+    const tekst = await res.text();
+    let data = null;
+    try { data = tekst ? JSON.parse(tekst) : null; } catch (e) {}
+    if (!res.ok) {
+      if (res.status === 401 && opt.ingelogd) bewaar(null);
+      throw new Error(melding(res.status, data));
+    }
+    return data;
+  }
+
+  function opslaan(s) {
+    const meta = (s.user && s.user.user_metadata) || {};
+    bewaar({
+      access_token: s.access_token,
+      refresh_token: s.refresh_token,
+      expires_at: s.expires_at || Math.floor(Date.now() / 1000) + (s.expires_in || 3600),
+      id: s.user ? s.user.id : (sessie && sessie.id),
+      email: s.user ? s.user.email : (sessie && sessie.email),
+      naam: meta.naam || (sessie && sessie.naam) || '',
+      beheerder: !!(sessie && sessie.beheerder)
+    });
+  }
+
+  // Een geldig toegangsbewijs; vernieuwt het een minuut voor het verloopt.
+  async function token() {
+    if (!sessie) throw new Error(melding(401));
+    if (Date.now() / 1000 > sessie.expires_at - 60) {
+      const s = await vraag('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: sessie.refresh_token } })
+        .catch((e) => { bewaar(null); throw new Error(melding(401)); });
+      opslaan(s);
+    }
+    return sessie.access_token;
+  }
+
+  const momentNaarTekst = (m) => String(m).replace('-', ' · ').toUpperCase();
+
+  window.UPKecht = {
+    ingelogd: () => !!sessie,
+    beheerder: () => !!(sessie && sessie.beheerder),
+    email: () => (sessie && sessie.email) || '',
+
+    // Stap 1 van inloggen: stuur een code naar dit adres. Bestaat het account nog niet, dan wordt het gemaakt
+    // met deze gegevens (naam, telefoon, postcode, huisnummer); de database zet ze in de tabel leden.
+    stuurCode: (email, gegevens) => vraag('/auth/v1/otp', {
+      method: 'POST',
+      body: { email: String(email || '').trim(), create_user: true, data: gegevens || {} }
+    }),
+
+    // Stap 2: controleer de code. Daarna is het lid ingelogd en weet de app of het een beheerder is.
+    controleerCode: async (email, code) => {
+      const s = await vraag('/auth/v1/verify', { method: 'POST', body: { type: 'email', email: String(email || '').trim(), token: String(code || '').trim() } });
+      opslaan(s);
+      const b = await vraag('/rest/v1/rpc/is_beheerder', { method: 'POST', ingelogd: true, body: {} }).catch(() => false);
+      sessie.beheerder = b === true;
+      bewaar(sessie);
+      if (window.UPK) window.UPK.naam = sessie.naam;
+      return { beheerder: sessie.beheerder };
+    },
+
+    uitloggen: async () => {
+      try { await vraag('/auth/v1/logout', { method: 'POST', ingelogd: true }); } catch (e) {}
+      bewaar(null);
+    },
+
+    // Een melding uit het scherm Klus melden. Geeft het klusnummer terug, zoals KL-2026-0007.
+    meldKlus: async (m) => {
+      const rij = await vraag('/rest/v1/klussen', {
+        method: 'POST', ingelogd: true, prefer: 'return=representation',
+        body: {
+          ruimte: String(m.ruimte || '').slice(0, 60),
+          onderdeel: String(m.onderdeel || '').slice(0, 60),
+          plan: m.plan ? String(m.plan).slice(0, 40) : null,
+          omschrijving: String(m.omschrijving || '').trim().slice(0, 2000),
+          momenten: (m.momenten || []).slice(0, 3).map((x) => String(x).slice(0, 40)),
+          voorkeur_vakman: !!m.voorkeur_vakman
+        }
+      });
+      const k = rij && rij[0];
+      return k ? klusnummer(k) : '';
+    },
+
+    // Voor het beheer: de nieuwe meldingen, oudste eerst, met wie het meldde.
+    nieuweKlussen: async () => {
+      const rijen = await vraag('/rest/v1/klussen?select=id,ruimte,onderdeel,plan,omschrijving,momenten,voorkeur_vakman,aangemaakt,leden(naam,telefoon,postcode,huisnummer)&status=eq.nieuw&order=aangemaakt.asc', { ingelogd: true });
+      return (rijen || []).map((k) => {
+        const lid = k.leden || {};
+        const dagen = Math.floor((Date.now() - new Date(k.aangemaakt).getTime()) / 86400000);
+        const wie = [lid.naam, lid.telefoon].filter(Boolean).join(' · ');
+        return {
+          id: k.id,
+          code: klusnummer(k) + ' · ' + String(k.ruimte || '').toUpperCase(),
+          type: k.onderdeel || k.ruimte,
+          waar: [lid.postcode, lid.huisnummer].filter(Boolean).join(' ').toUpperCase() || 'ADRES ONBEKEND',
+          omschrijving: (k.omschrijving || 'Geen omschrijving.') + (wie ? ' Gemeld door ' + wie + '.' : '') + ((k.momenten || []).length ? ' Kan op: ' + k.momenten.map(momentNaarTekst).join(', ') + '.' : '') + (k.voorkeur_vakman ? '' : ' Wil liever een andere vakman.'),
+          wacht: dagen <= 0 ? 'Vandaag' : dagen === 1 ? 'Wacht 1 dag' : 'Wacht ' + dagen + ' dagen',
+          urgent: dagen >= 1,
+          slots: (k.momenten || []).map(momentNaarTekst),
+          vakmensen: []
+        };
+      });
+    }
+  };
+
+  function klusnummer(k) {
+    const jaar = new Date(k.aangemaakt || Date.now()).getFullYear();
+    return 'KL-' + jaar + '-' + String(k.id).padStart(4, '0');
+  }
+
+  // Waar de app opent: niet ingelogd bij het aanmelden, beheer bij de meldingen, een lid op zijn startscherm.
+  window.UPK = window.UPK || {};
+  window.UPK.echt = true;
+  if (sessie) {
+    window.UPK.naam = sessie.naam;
+    window.UPK_START = sessie.beheerder ? 'CAdminToewijzen' : 'CStart';
+  } else {
+    window.UPK_START = 'GInlog';
+  }
+})();

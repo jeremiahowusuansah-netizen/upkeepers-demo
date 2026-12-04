@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://images.unsplash.com; connect-src 'self' https://*.supabase.co; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#ECE5D7">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="UPKeepers">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<title>UPKeepers</title>
+<style>
+html,body{margin:0;background:#ECE5D7;-webkit-text-size-adjust:100%}
+*{scrollbar-width:none}
+*::-webkit-scrollbar{display:none;width:0;height:0}
+a,button{-webkit-tap-highlight-color:transparent}
+button{touch-action:manipulation}
+.dc-tel{width:100%!important;max-width:430px!important;height:100vh!important;height:100dvh!important;max-height:none!important;margin:0 auto!important}
+@media (min-width:600px){.dc-tel{max-width:390px!important;max-height:844px!important;margin:24px auto!important;border-radius:36px;box-shadow:0 30px 80px -40px rgba(10,52,30,.45)}}
+.dc-tel.groter{zoom:1.1;width:calc(100% / 1.1)!important;height:calc(100vh / 1.1)!important;height:calc(100dvh / 1.1)!important}
+@media (min-width:600px){.dc-tel.groter{max-width:calc(390px / 1.1)!important;max-height:calc(844px / 1.1)!important}}
+</style>
+<script>
+  window.UPK = { woningtype: 'tussenwoning' };
+  try { const t = localStorage.getItem('upk-woningtype'); if (t) window.UPK.woningtype = t; } catch (e) {}
+  try { const g = localStorage.getItem('upk-tekst'); if (g) window.UPK.tekst = g; } catch (e) {}
+  try { const l = localStorage.getItem('upk-lid'); if (l) window.UPK.lid = l; } catch (e) {}
+  if (window.UPK.lid) window.UPK_START = 'CStart';
+</script>
+</head>
+<body>
+<div id="helmet"></div>
+<div id="app"></div>
+<script>
+  // Altijd de nieuwste versie laden. config.js en echt.js eerst: die bepalen of dit de echte app is en waar hij opent.
+  const v = Date.now();
+  document.write(['config.js', 'echt.js', 'bundel.js', 'dcplayer.js'].map((f) => '<script src="' + f + '?' + v + '"><\/script>').join(''));
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
