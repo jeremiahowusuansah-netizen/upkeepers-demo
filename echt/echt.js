@@ -15,9 +15,33 @@
     try { if (s) localStorage.setItem(SESSIE, JSON.stringify(s)); else localStorage.removeItem(SESSIE); } catch (e) {}
   }
 
+  // Nooit eeuwig laden (Probeersels r. 3124, "Never load forever"): elk verzoek geeft het na 30 seconden op,
+  // met een duidelijke zin. Het scherm toont dan een knop om het opnieuw te proberen.
+  const WACHTTIJD_MS = 30000;
+  async function haal(adres, opt) {
+    const stop = new AbortController();
+    const t = setTimeout(() => stop.abort(), WACHTTIJD_MS);
+    try {
+      // Ook het lezen van het antwoord valt binnen de 30 seconden.
+      const res = await fetch(adres, Object.assign({}, opt, { signal: stop.signal }));
+      return { ok: res.ok, status: res.status, tekst: await res.text() };
+    } catch (e) {
+      throw fout(stop.signal.aborted ? -1 : 0);
+    } finally {
+      clearTimeout(t);
+    }
+  }
+  // Een fout die het scherm kan tonen; opnieuw = het kan aan de verbinding liggen, dus nog eens proberen helpt.
+  function fout(status, data) {
+    const e = new Error(melding(status, data));
+    e.opnieuw = status <= 0 || status >= 500;
+    return e;
+  }
+
   // Foutmeldingen in gewone taal: wat iemand merkt, niet wat het veroorzaakt.
   function melding(status, data) {
     const code = (data && (data.error_code || data.code || data.error)) || '';
+    if (status === -1) return 'Het duurt te lang. Controleer je internet en probeer het opnieuw.';
     if (status === 0) return 'Geen verbinding. Probeer het zo nog eens.';
     if (code === 'otp_expired' || code === 'invalid_grant') return 'Deze code klopt niet of is verlopen. Vraag een nieuwe aan.';
     if (status === 403) return 'Dat mag niet met dit account.';
@@ -33,18 +57,13 @@
     const headers = { apikey: C.sleutel, 'Content-Type': 'application/json' };
     if (opt.prefer) headers.Prefer = opt.prefer;
     if (opt.ingelogd) headers.Authorization = 'Bearer ' + (await token());
-    let res;
-    try {
-      res = await fetch(BASIS + pad, { method: opt.method || 'GET', headers, body: opt.body ? JSON.stringify(opt.body) : undefined });
-    } catch (e) {
-      throw new Error(melding(0));
-    }
-    const tekst = await res.text();
+    const res = await haal(BASIS + pad, { method: opt.method || 'GET', headers, body: opt.body ? JSON.stringify(opt.body) : undefined });
+    const tekst = res.tekst;
     let data = null;
     try { data = tekst ? JSON.parse(tekst) : null; } catch (e) {}
     if (!res.ok) {
       if (res.status === 401 && opt.ingelogd) bewaar(null);
-      throw new Error(melding(res.status, data));
+      throw fout(res.status, data);
     }
     return data;
   }
@@ -130,10 +149,11 @@
       const extra = hn[2].replace(/[^A-Za-z0-9]/g, '').toUpperCase();
       const adres = 'https://api.pdok.nl/bzk/locatieserver/search/v3_1/free?q=' + encodeURIComponent('postcode:' + pc + ' and huisnummer:' + hn[1])
         + '&fq=type:adres&rows=50&fl=straatnaam,huisnummer,huisletter,huisnummertoevoeging,woonplaatsnaam';
-      let res;
-      try { res = await fetch(adres); } catch (e) { throw new Error(melding(0)); }
-      if (!res.ok) throw new Error(melding(res.status));
-      const docs = (((await res.json().catch(() => ({}))) || {}).response || {}).docs || [];
+      const res = await haal(adres);
+      if (!res.ok) throw fout(res.status);
+      let data = {};
+      try { data = JSON.parse(res.tekst) || {}; } catch (e) {}
+      const docs = (data.response || {}).docs || [];
       const d = docs.find((x) => ((x.huisletter || '') + (x.huisnummertoevoeging || '')).toUpperCase() === extra);
       if (!d) return null;
       return { straat: d.straatnaam, nummer: d.huisnummer + (d.huisletter || '') + (d.huisnummertoevoeging ? '-' + d.huisnummertoevoeging : ''), plaats: d.woonplaatsnaam };

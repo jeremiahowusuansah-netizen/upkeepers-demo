@@ -7,7 +7,7 @@
 const APP = 'upk-echt-v1';
 const LOS = 'upk-echt-los-v1';
 const WACHT = 2500;
-const KERN = ['app.html', 'config.js', 'echt.js', 'dcplayer.js', 'bundel.js', 'manifest.webmanifest'];
+const KERN = ['app.html', 'config.js', 'echt.js', 'dcplayer.js', 'bundel.js', 'manifest.webmanifest', 'woning-voor.webp', 'woning-dossier.webp', 'woning-breed.webp', 'woning-pas.webp'];
 const BUITEN = ['fonts.googleapis.com', 'fonts.gstatic.com', 'images.unsplash.com'];
 const MAX_LOS = 80;
 
