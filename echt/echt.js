@@ -7,6 +7,7 @@
 
   const BASIS = C.url.replace(/\/+$/, '');
   const SESSIE = 'upk-sessie';
+  const ADRES = 'upk-adres';
   let sessie = lees();
 
   function lees() { try { return JSON.parse(localStorage.getItem(SESSIE) || 'null'); } catch (e) { return null; } }
@@ -123,7 +124,24 @@
     uitloggen: async () => {
       try { await vraag('/auth/v1/logout', { method: 'POST', ingelogd: true }); } catch (e) {}
       bewaar(null);
+      adresVraag = null;
+      try { localStorage.removeItem(ADRES); } catch (e) {}
+      if (window.UPK) delete window.UPK.adres;
     },
+
+    // Fix 5 (05-12-2026, "het adres is niet overal consistent"): het adres van het lid, één bron en één notatie voor elk scherm.
+    // De tabel leden kent postcode en huisnummer; de straat komt van PDOK (zoals bij het aanmelden). Uitkomst in window.UPK.adres:
+    // { straat: 'Voorbeeldstraat 12', regel: 'Voorbeeldstraat 12, 1102 AB' }. Eén keer per bezoek gevraagd, en bewaard voor de volgende keer.
+    mijnAdres: () => adresVraag || (adresVraag = (async () => {
+      const g = await window.UPKecht.mijnGegevens();
+      let a = null;
+      try { a = await window.UPKecht.zoekAdres(g.postcode, g.huisnummer); } catch (e) {}
+      const r = adresVan(g, a);
+      if (!a && window.UPK.adres && window.UPK.adres.postcode === r.postcode && window.UPK.adres.nummer === r.nummer) return window.UPK.adres; // PDOK even weg: de bewaarde straat
+      window.UPK.adres = r;
+      if (a) try { localStorage.setItem(ADRES, JSON.stringify(Object.assign({ id: sessie && sessie.id }, r))); } catch (e) {}
+      return r;
+    })().catch((e) => { adresVraag = null; throw e; })),
 
     // Het ingelogde lid zelf: de rij uit leden (naam, telefoon, postcode, huisnummer en wat er nog bij komt),
     // plus het mailadres uit de sessie. select=* zodat een nieuwe kolom dit niet breekt zolang hij nog niet bestaat.
@@ -198,6 +216,16 @@
     }
   };
 
+  let adresVraag = null;
+  // Postcode altijd als 1102 AB; met straat 'Straat 12, 1102 AB', zonder straat (PDOK onbereikbaar) '1102 AB 12'.
+  function adresVan(g, a) {
+    const postcode = String(g.postcode || '').replace(/\s/g, '').toUpperCase().replace(/^(\d{4})([A-Z]{2})$/, '$1 $2');
+    const nummer = String(g.huisnummer || '').trim();
+    const straat = a && a.straat ? a.straat + ' ' + a.nummer : '';
+    const reserve = [postcode, nummer].filter(Boolean).join(' ');
+    return { straat: straat || reserve, regel: straat ? straat + (postcode ? ', ' + postcode : '') : reserve, postcode, nummer };
+  }
+
   function klusnummer(k) {
     const jaar = new Date(k.aangemaakt || Date.now()).getFullYear();
     return 'KL-' + jaar + '-' + String(k.id).padStart(4, '0');
@@ -208,6 +236,7 @@
   window.UPK.echt = true;
   if (sessie) {
     window.UPK.naam = sessie.naam;
+    try { const a = JSON.parse(localStorage.getItem(ADRES) || 'null'); if (a && a.id === sessie.id) window.UPK.adres = a; } catch (e) {}
     window.UPK_START = sessie.beheerder ? 'CAdminToewijzen' : 'CStart';
   } else {
     window.UPK_START = 'GInlog';

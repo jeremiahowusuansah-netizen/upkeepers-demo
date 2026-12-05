@@ -6,6 +6,11 @@
   const viewport = document.querySelector('meta[name=viewport]');
   const cache = {};
   let current = null;
+  // Hoe diep we in de app zitten (0 = het eerste scherm van dit bezoek). Staat in history.state, zodat terug het weet.
+  let diepte = -1;
+  // Schermen die dit bezoek al te zien waren: daar speelt de intro-animatie niet opnieuw (fix 7, 05-12-2026).
+  const gezien = new Set();
+  const letters = new Set();
 
   class DCLogic {
     constructor(p) { this.props = p || {}; this.state = {}; }
@@ -106,16 +111,46 @@
     let def;
     try { def = await load(name); } catch (e) { app.innerHTML = '<p style="padding:24px;font-family:system-ui">Scherm ' + esc(name) + ' bestaat niet.</p>'; return; }
     if (current && current.inst.componentWillUnmount) current.inst.componentWillUnmount();
+    // Fix 6 (05-12-2026): onthoud per stap in de geschiedenis hoe diep die zit; terug gaat dan echt terug.
+    const hs = history.state;
+    if (hs && typeof hs.upkDiepte === 'number') diepte = hs.upkDiepte;
+    else { diepte += 1; try { history.replaceState(Object.assign({}, hs || {}, { upkDiepte: diepte }), ''); } catch (e) {} }
     const query = parseQuery(q);
     const props = Object.assign({}, window.UPK || {}, query);
     const inst = new def.Component(props);
     Object.assign(inst.state, query);
     current = { def, inst };
     helmet.innerHTML = def.helmet;
+    // Fix 7: de letters (Google Fonts) blijven staan tussen schermen. Elke keer opnieuw invoegen liet de letters op iOS even
+    // terugvallen naar de systeemletter. Een stijlblad dat er al is, wordt niet nog eens geladen.
+    for (const l of Array.from(helmet.querySelectorAll('link[rel=stylesheet][href]'))) {
+      if (letters.has(l.href)) l.remove(); else { letters.add(l.href); document.head.appendChild(l); }
+    }
     app.innerHTML = '';
     paint(true);
+    // Fix 7 (05-12-2026): terug op een scherm dat al te zien was, staat het er meteen, zoals bij wisselen van tab in iOS.
+    // Eerder speelde elke keer de intro (letters en woning schoven 0,9 tot 1,4 s in beeld over de foto).
+    if (gezien.has(name)) klaarMetIntro();
+    gezien.add(name);
     if (inst.componentDidMount) inst.componentDidMount();
     window.scrollTo(0, 0);
+  }
+
+  // Zet de intro-animaties (eindig, CSS) van het huidige scherm meteen op hun eindstand; doorlopende animaties blijven lopen.
+  function klaarMetIntro() {
+    if (!document.getAnimations || typeof CSSAnimation === 'undefined') return;
+    for (const a of document.getAnimations()) {
+      const doel = a.effect && a.effect.target;
+      if (!(a instanceof CSSAnimation) || !doel || !app.contains(doel)) continue;
+      try { if (a.effect.getComputedTiming().iterations !== Infinity) a.finish(); } catch (e) {}
+    }
+  }
+
+  // Fix 4 (05-12-2026): tik je op de tab van het scherm waar je al bent, dan schuift de pagina soepel naar boven (zoals iOS).
+  function naarBoven() {
+    const soepel = !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    for (const el of app.querySelectorAll('*')) if (el.scrollTop > 0) el.scrollTo({ top: 0, behavior: soepel ? 'smooth' : 'auto' });
+    if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: soepel ? 'smooth' : 'auto' });
   }
 
   function paint(fresh) {
@@ -162,7 +197,9 @@
     if (x.nodeType !== y.nodeType || x.nodeName !== y.nodeName) { x.replaceWith(y); return; }
     if (x.nodeType === 3 || x.nodeType === 8) { if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue; return; }
     if (x.nodeType !== 1) return;
-    for (const at of Array.from(x.attributes)) if (!y.hasAttribute(at.name) && at.name !== 'class' ) x.removeAttribute(at.name);
+    // De klassen van het buitenste element (dc-tel, groter) zet fit(); van elk ander element verdwijnt een klasse die het nieuwe
+    // scherm niet heeft (fix 7: zo bleef 'scene' hangen op het scrollvak van Welkom na betalen).
+    for (const at of Array.from(x.attributes)) if (!y.hasAttribute(at.name) && !(at.name === 'class' && x.parentNode === app)) x.removeAttribute(at.name);
     for (const at of Array.from(y.attributes)) {
       if (at.name === 'class' && x.classList.contains('dc-tel')) continue;
       if (x.getAttribute(at.name) !== at.value) x.setAttribute(at.name, at.value);
@@ -190,7 +227,15 @@
     if (!a) return;
     const href = a.getAttribute('href');
     const m = href.match(/^([A-Za-z0-9]+)\.dc\.html(\?[^#]*)?$/);
-    if (m) { e.preventDefault(); location.hash = '#/' + m[1] + (m[2] || ''); return; }
+    if (m) {
+      e.preventDefault();
+      const doel = m[1] + (m[2] || '');
+      if (doel === (location.hash.replace(/^#\/?/, '') || (window.UPK_START || 'GInlog'))) { naarBoven(); return; }
+      // Fix 6: de terugknop in een scherm gaat terug in de geschiedenis als je binnen de app hierheen kwam; anders naar zijn vaste scherm.
+      if (a.getAttribute('aria-label') === 'Terug' && diepte > 0) { history.back(); return; }
+      location.hash = '#/' + doel;
+      return;
+    }
     if (href === '#' || href === '') { e.preventDefault(); }
   });
   app.addEventListener('input', (e) => { fire('change', e) || fire('input', e); });

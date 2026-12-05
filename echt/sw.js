@@ -7,8 +7,9 @@
 const APP = 'upk-echt-v1';
 const LOS = 'upk-echt-los-v1';
 const WACHT = 2500;
-const KERN = ['app.html', 'config.js', 'echt.js', 'dcplayer.js', 'bundel.js', 'manifest.webmanifest', 'woning-voor.webp', 'woning-dossier.webp', 'woning-breed.webp', 'woning-pas.webp'];
-const BUITEN = ['fonts.googleapis.com', 'fonts.gstatic.com', 'images.unsplash.com'];
+const KERN = ['app.html', 'config.js', 'echt.js', 'dcplayer.js', 'bundel.js', 'manifest.webmanifest', 'woning-voor.webp', 'woning-dossier.webp', 'woning-breed.webp', 'woning-pas.webp', '3d/index.html', '3d/woning.js'];
+// cdn.jsdelivr.net: three.js voor de 3D-woning (fix 3, 05-12-2026), zodat hij de tweede keer meteen opent.
+const BUITEN = ['fonts.googleapis.com', 'fonts.gstatic.com', 'images.unsplash.com', 'cdn.jsdelivr.net'];
 const MAX_LOS = 80;
 
 self.addEventListener('install', (e) => {

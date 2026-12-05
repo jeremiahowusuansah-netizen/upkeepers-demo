@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Jouw woning in 3D</title>
+<!-- Versie 3: eerst wat nodig is. Posterbeeld en three.js-modules vooraf ophalen (parallel, niet na elkaar), letters blokkeren de pagina niet. -->
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" as="image" href="assets/poster-telefoon.webp" type="image/webp" media="(max-width: 819px)">
+<link rel="preload" as="image" href="assets/poster-desktop.webp" type="image/webp" media="(min-width: 820px)">
+<link rel="modulepreload" href="./woning.js?v=2026120602">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/controls/OrbitControls.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/EffectComposer.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/RenderPass.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/UnrealBloomPass.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/OutputPass.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/RGBELoader.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/BufferGeometryUtils.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/Pass.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/ShaderPass.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/MaskPass.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/shaders/CopyShader.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/shaders/OutputShader.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/shaders/LuminosityHighPassShader.js" crossorigin>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&family=Nunito+Sans:wght@400;600;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&family=Nunito+Sans:wght@400;600;700&display=swap"></noscript>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+<style>
+:root{
+  --groen:#0A341E; --goud:#CBA45C; --creme:#F7F3EB; --tekst:#333333;
+  --diep:inset 0 1px 0 rgba(255,255,255,.85),0 1px 2px rgba(10,52,30,.07),0 10px 22px -14px rgba(10,52,30,.30),0 28px 44px -34px rgba(10,52,30,.40);
+  --diep-knop:inset 0 1px 0 rgba(255,255,255,.18),inset 0 -2px 0 rgba(0,0,0,.18),0 2px 4px rgba(10,52,30,.18),0 10px 20px -12px rgba(10,52,30,.42);
+  --vlak:linear-gradient(180deg,#FCFAF5 0%,#F3EEE4 100%);
+  --knop:linear-gradient(180deg,rgba(255,255,255,.10) 0%,rgba(255,255,255,0) 50%,rgba(0,0,0,.18) 100%),linear-gradient(90deg,#0C3A22 0%,#0A341E 45%,#225C3E 78%,#4F8064 100%);
+  --snel:320ms cubic-bezier(.2,.8,.2,1);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#1d2228;color:var(--tekst);font-family:'Nunito Sans',system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+#scene{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#scene:active{cursor:grabbing}
+button{font-family:inherit}
+
+/* Kop */
+.kop{position:fixed;left:16px;right:16px;top:calc(env(safe-area-inset-top) + 14px);max-width:440px;padding:14px 18px;border-radius:20px;background:rgba(247,243,235,.86);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:var(--diep);transition:opacity var(--snel),transform var(--snel)}
+.kop .boven{margin:0 0 2px;font:700 11px/1.2 'Montserrat',sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#8a6d33}
+.kop h1{margin:0;font:600 21px/1.18 'Montserrat',sans-serif;letter-spacing:-.01em;color:var(--groen)}
+.kop p{margin:4px 0 0;font-size:14px;line-height:1.35;color:#4a4a4a}
+body.open .kop{opacity:0;transform:translateY(-12px);pointer-events:none}
+
+/* Lijstknop */
+.lijstknop{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 18px);transform:translateX(-50%);min-height:52px;padding:0 24px;border-radius:999px;border:1px solid rgba(255,255,255,.75);background:var(--vlak);box-shadow:var(--diep);color:var(--groen);font:600 16px 'Montserrat',sans-serif;display:flex;align-items:center;gap:10px;white-space:nowrap;cursor:pointer;transition:opacity var(--snel)}
+.lijstknop svg{width:20px;height:20px}
+body.open .lijstknop,body.lijst-open .lijstknop{opacity:0;pointer-events:none}
+
+/* Markeringen */
+.markering{position:fixed;left:0;top:0;display:flex;align-items:center;gap:7px;padding:6px 12px 6px 7px;border:0;border-radius:999px;background:rgba(10,52,30,.82);color:var(--creme);font:600 13px 'Montserrat',sans-serif;white-space:nowrap;cursor:pointer;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:0 6px 16px -6px rgba(0,0,0,.5);transition:opacity 200ms;will-change:transform}
+.markering .stip{width:12px;height:12px;border-radius:50%;background:var(--creme);box-shadow:0 0 0 0 rgba(247,243,235,.7);animation:puls 2.4s infinite}
+.markering.verborgen{opacity:0;pointer-events:none}
+.markering.jouw{background:rgba(247,243,235,.9);color:var(--groen);cursor:default;pointer-events:none}
+.markering.jouw .stip{animation:none;background:var(--groen)}
+@keyframes puls{0%{box-shadow:0 0 0 0 rgba(247,243,235,.7)}70%{box-shadow:0 0 0 10px rgba(247,243,235,0)}100%{box-shadow:0 0 0 0 rgba(247,243,235,0)}}
+
+/* Onderblad */
+.blad{position:fixed;left:0;right:0;bottom:0;max-height:60vh;overflow:auto;padding:10px 18px calc(env(safe-area-inset-bottom) + 18px);border-radius:26px 26px 0 0;background:var(--creme);box-shadow:0 -18px 40px -20px rgba(0,0,0,.55);transform:translateY(105%);transition:transform var(--snel);z-index:5}
+body.open .blad{transform:none}
+.greep{width:42px;height:5px;border-radius:3px;background:#d8d0c0;margin:0 auto 12px}
+.bladkop{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.bladkop .boven{margin:0;font:700 11px/1.3 'Montserrat',sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#8a6d33}
+.bladkop h2{margin:2px 0 0;font:600 28px/1.1 'Montserrat',sans-serif;letter-spacing:-.02em;color:var(--groen)}
+.sluit{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid rgba(10,52,30,.12);background:#fff;color:var(--groen);font-size:22px;line-height:1;cursor:pointer;display:grid;place-items:center}
+.vraag{margin:14px 0 10px;font-size:16px;font-weight:600;color:var(--tekst)}
+.tegels{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tegel{min-height:52px;padding:10px 14px;border-radius:16px;border:1px solid rgba(255,255,255,.75);background:var(--vlak);box-shadow:var(--diep);color:var(--groen);font:600 15px/1.2 'Nunito Sans',sans-serif;text-align:left;cursor:pointer;display:flex;align-items:center;gap:10px;transition:background 250ms,color 250ms}
+.tegel::before{content:'';flex:none;width:8px;height:8px;border-radius:50%;background:var(--groen)}
+.tegel[aria-pressed="true"]::before{background:var(--creme)}
+.tegel[aria-pressed="true"]{background:var(--knop);color:var(--creme);border-color:var(--groen);box-shadow:var(--diep-knop)}
+.andere{margin-top:16px}
+.andere p{margin:0 0 8px;font-size:14px;font-weight:700;color:#5a5a5a}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:40px;padding:0 16px;border-radius:999px;border:1px solid rgba(10,52,30,.18);background:#fff;color:var(--groen);font:600 14px 'Montserrat',sans-serif;cursor:pointer}
+.hoofd{margin-top:16px;width:100%;min-height:56px;border:0;border-radius:999px;background:var(--knop);box-shadow:var(--diep-knop);color:var(--creme);font:600 17px 'Montserrat',sans-serif;cursor:pointer}
+.hoofd:disabled{opacity:.38;cursor:default}
+
+/* Lijst */
+.lijst{position:fixed;inset:0;z-index:6;background:var(--creme);overflow:auto;padding:calc(env(safe-area-inset-top) + 20px) 18px calc(env(safe-area-inset-bottom) + 24px);transform:translateY(100%);transition:transform var(--snel)}
+body.lijst-open .lijst{transform:none}
+.lijst .binnen{max-width:520px;margin:0 auto}
+.lijst h2{margin:6px 0 4px;font:600 28px/1.12 'Montserrat',sans-serif;letter-spacing:-.02em;color:var(--groen)}
+.lijst .uitleg{margin:0 0 18px;font-size:15px;color:#555}
+.terug{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px 0 10px;border-radius:999px;border:1px solid rgba(10,52,30,.15);background:#fff;color:var(--groen);font:600 14px 'Montserrat',sans-serif;cursor:pointer}
+.ruimtes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ruimtes .tegel{min-height:72px;font-size:16px}
+
+/* Melding en laden */
+.melding{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 18px);transform:translate(-50%,calc(-100% - 60px));max-width:calc(100% - 32px);padding:12px 18px;border-radius:16px;background:rgba(10,52,30,.94);color:var(--creme);font-size:15px;line-height:1.35;z-index:9;transition:transform var(--snel)}
+.melding.aan{transform:translate(-50%,0)}
+.laden{position:fixed;inset:0;display:flex;align-items:flex-end;justify-content:center;padding-bottom:calc(env(safe-area-inset-bottom) + 96px);background:#2a2622 url(assets/poster-telefoon.webp) center/cover no-repeat;color:var(--creme);font:600 15px 'Montserrat',sans-serif;z-index:10;transition:opacity 500ms}
+.laden span{padding:10px 18px;border-radius:999px;background:rgba(10,52,30,.82)}
+@media (min-width:820px){.laden{background-image:url(assets/poster-desktop.webp)}}
+#overvloei{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;opacity:0}
+.tegel-anders{border:1.5px dashed rgba(10,52,30,.35);background:#fff;box-shadow:none}
+.tegel-anders::before{background:var(--groen)}
+.anders,.nietbij{margin-top:14px}
+.anders label,.nietbij label{display:block;margin:0 0 6px;font-size:15px;font-weight:700;color:var(--tekst)}
+.anders input,.nietbij input{width:100%;min-height:52px;padding:0 16px;border-radius:14px;border:1.5px solid rgba(10,52,30,.3);background:#fff;color:var(--tekst);font:400 16px 'Nunito Sans',sans-serif}
+.anders input:focus,.nietbij input:focus{outline:none;border-color:var(--groen);box-shadow:0 0 0 3px rgba(203,164,92,.35)}
+.nietbij{margin-top:22px;padding:18px;border-radius:20px;background:#fff;border:1px solid rgba(10,52,30,.12)}
+.nietbij h3{margin:0 0 4px;font:600 19px 'Montserrat',sans-serif;color:var(--groen)}
+.nietbij p{margin:0 0 12px;font-size:14px;color:#555}
+body.kaal .kop,body.kaal .lijstknop,body.kaal #markeringen,body.kaal .meter{display:none!important}
+.laden.weg{opacity:0;pointer-events:none}
+.meter{position:fixed;right:8px;bottom:84px;z-index:20;margin:0;padding:8px 10px;border-radius:10px;background:rgba(0,0,0,.72);color:#e8ffe8;font:11px/1.35 ui-monospace,Menlo,monospace;white-space:pre;pointer-events:none;max-width:calc(100% - 16px);overflow:hidden}
+
+/* Vanuit de app (?app=1, fix 3 van 05-12-2026): een terugknop naar het scherm waar je vandaan kwam; de kop schuift eronder. */
+.apterug{position:fixed;left:16px;top:calc(env(safe-area-inset-top) + 14px);z-index:4}
+.apterug[hidden]{display:none}
+body.app .kop{top:calc(env(safe-area-inset-top) + 68px)}
+body.open .apterug{opacity:0;pointer-events:none}
+
+@media (min-width:820px){
+  .blad{left:auto;top:16px;right:16px;bottom:16px;width:400px;max-height:none;border-radius:26px;transform:translateX(calc(100% + 32px))}
+  .greep{display:none}
+  .kop{left:24px;top:24px}
+}
+@media (prefers-reduced-motion:reduce){
+  *{transition:none!important;animation:none!important}
+}
+</style>
+</head>
+<body>
+<canvas id="scene" aria-label="Jouw woning in 3D. Draai met je vinger of muis en tik op een plek. Liever een lijst? Gebruik de knop onderaan."></canvas>
+
+<canvas id="overvloei" aria-hidden="true"></canvas>
+
+<button class="terug apterug" id="apterug" type="button" hidden>&larr; Terug</button>
+
+<header class="kop">
+  <p class="boven">Klus melden</p>
+  <h1>Waar zit het probleem?</h1>
+  <p>Draai je woning en tik op de plek.</p>
+</header>
+
+<div id="markeringen"></div>
+
+<button class="lijstknop" id="lijstknop" type="button">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>
+  Liever een lijst
+</button>
+
+<section class="blad" id="blad" role="dialog" aria-labelledby="bladtitel" aria-hidden="true">
+  <div class="greep"></div>
+  <div class="bladkop">
+    <div>
+      <p class="boven" id="bladlaag">Jouw woning</p>
+      <h2 id="bladtitel">Woonkamer</h2>
+    </div>
+    <button class="sluit" id="sluit" type="button" aria-label="Terug naar je woning">&times;</button>
+  </div>
+  <p class="vraag">Wat wil je melden?</p>
+  <div class="tegels" id="tegels"></div>
+  <div class="anders" id="anders" hidden>
+    <label for="anderstekst">Waar is het?</label>
+    <input id="anderstekst" type="text" autocomplete="off" maxlength="120" placeholder="Bijvoorbeeld de trap of de gang">
+  </div>
+  <div class="andere" id="andere"><p>Naar een andere ruimte</p><div class="chips" id="chips"></div></div>
+  <button class="hoofd" id="verder" type="button" disabled>Verder</button>
+</section>
+
+<section class="lijst" id="lijst" aria-hidden="true">
+  <div class="binnen">
+    <button class="terug" id="lijstterug" type="button">&larr; Terug naar je woning</button>
+    <h2>Welke ruimte?</h2>
+    <p class="uitleg">Kies waar het probleem zit.</p>
+    <div class="ruimtes" id="ruimtes"></div>
+    <div class="nietbij">
+      <h3>Staat er niet tussen?</h3>
+      <p>Schrijf zelf waar het probleem zit.</p>
+      <label for="lijsttekst">Waar is het?</label>
+      <input id="lijsttekst" type="text" autocomplete="off" maxlength="120" placeholder="Bijvoorbeeld de trap of de gang">
+      <button class="hoofd" id="lijstverder" type="button" disabled>Verder</button>
+    </div>
+  </div>
+</section>
+
+<div class="melding" id="melding" role="status" aria-live="polite"></div>
+<div class="laden" id="laden"><span>Je woning wordt geladen…</span></div>
+
+<script type="module" src="./woning.js?v=2026120602"></script>
+</body>
+</html>
