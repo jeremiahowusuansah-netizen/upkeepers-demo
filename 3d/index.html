@@ -4,13 +4,33 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Jouw woning in 3D</title>
+<!-- Versie 3: eerst wat nodig is. Posterbeeld en three.js-modules vooraf ophalen (parallel, niet na elkaar), letters blokkeren de pagina niet. -->
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&family=Nunito+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="preload" as="image" href="assets/poster-telefoon.webp" type="image/webp" media="(max-width: 819px)">
+<link rel="preload" as="image" href="assets/poster-desktop.webp" type="image/webp" media="(min-width: 820px)">
+<link rel="modulepreload" href="./woning.js?v=2026120601">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/controls/OrbitControls.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/EffectComposer.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/RenderPass.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/UnrealBloomPass.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/OutputPass.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/RGBELoader.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/BufferGeometryUtils.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/Pass.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/ShaderPass.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/MaskPass.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/shaders/CopyShader.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/shaders/OutputShader.js" crossorigin>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/shaders/LuminosityHighPassShader.js" crossorigin>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&family=Nunito+Sans:wght@400;600;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&family=Nunito+Sans:wght@400;600;700&display=swap"></noscript>
 <script type="importmap">
 {
   "imports": {
-    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
     "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
   }
 }
@@ -83,7 +103,20 @@ body.lijst-open .lijst{transform:none}
 /* Melding en laden */
 .melding{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 18px);transform:translate(-50%,calc(-100% - 60px));max-width:calc(100% - 32px);padding:12px 18px;border-radius:16px;background:rgba(10,52,30,.94);color:var(--creme);font-size:15px;line-height:1.35;z-index:9;transition:transform var(--snel)}
 .melding.aan{transform:translate(-50%,0)}
-.laden{position:fixed;inset:0;display:grid;place-items:center;background:#2a2622;color:var(--creme);font:600 16px 'Montserrat',sans-serif;z-index:10;transition:opacity 400ms}
+.laden{position:fixed;inset:0;display:flex;align-items:flex-end;justify-content:center;padding-bottom:calc(env(safe-area-inset-bottom) + 96px);background:#2a2622 url(assets/poster-telefoon.webp) center/cover no-repeat;color:var(--creme);font:600 15px 'Montserrat',sans-serif;z-index:10;transition:opacity 500ms}
+.laden span{padding:10px 18px;border-radius:999px;background:rgba(10,52,30,.82)}
+@media (min-width:820px){.laden{background-image:url(assets/poster-desktop.webp)}}
+#overvloei{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;opacity:0}
+.tegel-anders{border:1.5px dashed rgba(10,52,30,.35);background:#fff;box-shadow:none}
+.tegel-anders::before{background:var(--groen)}
+.anders,.nietbij{margin-top:14px}
+.anders label,.nietbij label{display:block;margin:0 0 6px;font-size:15px;font-weight:700;color:var(--tekst)}
+.anders input,.nietbij input{width:100%;min-height:52px;padding:0 16px;border-radius:14px;border:1.5px solid rgba(10,52,30,.3);background:#fff;color:var(--tekst);font:400 16px 'Nunito Sans',sans-serif}
+.anders input:focus,.nietbij input:focus{outline:none;border-color:var(--groen);box-shadow:0 0 0 3px rgba(203,164,92,.35)}
+.nietbij{margin-top:22px;padding:18px;border-radius:20px;background:#fff;border:1px solid rgba(10,52,30,.12)}
+.nietbij h3{margin:0 0 4px;font:600 19px 'Montserrat',sans-serif;color:var(--groen)}
+.nietbij p{margin:0 0 12px;font-size:14px;color:#555}
+body.kaal .kop,body.kaal .lijstknop,body.kaal #markeringen,body.kaal .meter{display:none!important}
 .laden.weg{opacity:0;pointer-events:none}
 .meter{position:fixed;right:8px;bottom:84px;z-index:20;margin:0;padding:8px 10px;border-radius:10px;background:rgba(0,0,0,.72);color:#e8ffe8;font:11px/1.35 ui-monospace,Menlo,monospace;white-space:pre;pointer-events:none;max-width:calc(100% - 16px);overflow:hidden}
 
@@ -99,6 +132,8 @@ body.lijst-open .lijst{transform:none}
 </head>
 <body>
 <canvas id="scene" aria-label="Jouw woning in 3D. Draai met je vinger of muis en tik op een plek. Liever een lijst? Gebruik de knop onderaan."></canvas>
+
+<canvas id="overvloei" aria-hidden="true"></canvas>
 
 <header class="kop">
   <p class="boven">Klus melden</p>
@@ -124,6 +159,10 @@ body.lijst-open .lijst{transform:none}
   </div>
   <p class="vraag">Wat wil je melden?</p>
   <div class="tegels" id="tegels"></div>
+  <div class="anders" id="anders" hidden>
+    <label for="anderstekst">Waar is het?</label>
+    <input id="anderstekst" type="text" autocomplete="off" maxlength="120" placeholder="Bijvoorbeeld de trap of de gang">
+  </div>
   <div class="andere" id="andere"><p>Naar een andere ruimte</p><div class="chips" id="chips"></div></div>
   <button class="hoofd" id="verder" type="button" disabled>Verder</button>
 </section>
@@ -134,12 +173,19 @@ body.lijst-open .lijst{transform:none}
     <h2>Welke ruimte?</h2>
     <p class="uitleg">Kies waar het probleem zit.</p>
     <div class="ruimtes" id="ruimtes"></div>
+    <div class="nietbij">
+      <h3>Staat er niet tussen?</h3>
+      <p>Schrijf zelf waar het probleem zit.</p>
+      <label for="lijsttekst">Waar is het?</label>
+      <input id="lijsttekst" type="text" autocomplete="off" maxlength="120" placeholder="Bijvoorbeeld de trap of de gang">
+      <button class="hoofd" id="lijstverder" type="button" disabled>Verder</button>
+    </div>
   </div>
 </section>
 
 <div class="melding" id="melding" role="status" aria-live="polite"></div>
-<div class="laden" id="laden">Je woning wordt geladen…</div>
+<div class="laden" id="laden"><span>Je woning wordt geladen…</span></div>
 
-<script type="module" src="./woning.js?v=2026120507"></script>
+<script type="module" src="./woning.js?v=2026120601"></script>
 </body>
 </html>

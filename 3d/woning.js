@@ -505,7 +505,7 @@ for (let i = 0; i < 3; i++) { const x0 = -RIJ + i * W; heg(blad, x0 + 1.75, x0 +
 // Bomen: overkant (parkje), achter de tuinen, klein boompje in jouw tuin.
 // Grote bomen buiten de cirkel waarin de camera draait (straal > 34), zodat je er nooit middenin staat.
 for (const [a, r, h, k] of [[0.35, 38, 3.8, 2.8], [1.0, 42, 4.2, 3.1], [1.6, 37, 3.6, 2.6], [2.2, 40, 4, 3], [2.75, 36, 3.6, 2.7], [3.4, 39, 4.4, 3.2], [4.0, 36, 4.6, 3.3], [4.6, 41, 4.8, 3.4], [5.2, 37, 4.2, 3], [5.8, 43, 4, 2.9]]) boom(blad, Math.cos(a) * r, Math.sin(a) * r, h, k);
-boom(blad, -1.4, -11.8, 1.8, 1.0);
+boom(blad, -2.0, -13.0, 1.8, 1.0); // in de hoek van de tuin, zodat hij het zicht op keuken en badkamer niet blokkeert (versie 3)
 // Bomenrij aan de horizon (geen schaduw).
 for (let i = 0; i < 70; i++) {
   const a = rnd(0, Math.PI * 2), r = rnd(70, 150), x = Math.cos(a) * r, z = Math.sin(a) * r;
@@ -611,25 +611,43 @@ const vul = new THREE.DirectionalLight(0xffc89a, 1.3); vul.position.set(-30, 18,
 }
 scene.fog = new THREE.Fog(0xd8a882, 50, 230);
 
-// ---------- Versie 2: echte texturen en lucht van Poly Haven (CC0, zie assets/BRONNEN.md) ----------
-// Lukt een bestand niet, dan blijven de in code getekende texturen en de eigen lucht staan.
+// ---------- Echte texturen en lucht van Poly Haven (CC0, zie assets/BRONNEN.md) ----------
+// Versie 3: de woning staat er meteen met de getekende texturen; de echte texturen en daarna de lucht
+// laden op de achtergrond en vloeien zacht in. Telefoon krijgt lichtere bestanden (512 px WebP, lucht 512),
+// gemaakt met ImageMagick uit de originelen in assets/. Lukt een bestand niet, dan blijft het getekende staan.
 const ASSETS = './assets/';
 const ZON_DRAAI_TEKEN = 1;
+const KLEIN = MOBIEL && !new URLSearchParams(location.search).has('groot'); // ?groot=1: telefoon toch 1k (om te vergelijken)
+const BESTANDEN = KLEIN ? {
+  steen: ['klein/brick_wall_001_diffuse_512.webp', 'klein/brick_wall_001_nor_gl_512.webp', 'klein/brick_wall_001_rough_512.webp'],
+  dak: ['klein/grey_roof_tiles_diff_512.webp', 'klein/grey_roof_tiles_nor_gl_512.webp', 'klein/grey_roof_tiles_rough_512.webp'],
+  klinker: ['klein/floor_klinkers_01_diff_512.webp', 'klein/floor_klinkers_01_nor_gl_512.webp', 'klein/floor_klinkers_01_rough_512.webp'],
+  lucht: 'klein/belfast_sunset_puresky_512.hdr', label: '512 px WebP', luchtLabel: '512 × 256',
+} : {
+  steen: ['klein/brick_wall_001_diffuse_1k.webp', 'brick_wall_001_nor_gl_1k.jpg', 'klein/brick_wall_001_rough_1k.webp'],
+  dak: ['klein/grey_roof_tiles_diff_1k.webp', 'klein/grey_roof_tiles_nor_gl_1k.webp', 'klein/grey_roof_tiles_rough_1k.webp'],
+  klinker: ['klein/floor_klinkers_01_diff_1k.webp', 'klein/floor_klinkers_01_nor_gl_1k.webp', 'klein/floor_klinkers_01_rough_1k.webp'],
+  lucht: 'belfast_sunset_puresky_1k.hdr', label: '1k WebP en JPG', luchtLabel: '1024 × 512',
+};
 const status = { texturen: 'getekend (canvas)', lucht: 'eigen verloop', gpu: '' };
 const tl = new THREE.TextureLoader();
 const laadTex = (naam, srgb, herhaal) => new Promise((ok, nee) => tl.load(ASSETS + naam, (t) => {
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   t.anisotropy = ANISO; t.repeat.set(herhaal[0], herhaal[1]); ok(t);
 }, undefined, nee));
+// Laadt de drie kaarten en geeft een functie terug die ze op het materiaal zet (pas bij het overvloeien).
 // set.maat is de wereldmaat waarin de UV's staan; wereld is hoeveel meter één echte textuur beslaat (gemeten aan de stenen).
-async function echt(mat, d, n, r, set, wereld, kleur, nschaal) {
+async function echt(mat, [d, n, r], set, wereld, kleur, nschaal) {
   const h = [set.maat[0] / wereld, set.maat[1] / wereld];
   const [td, tn, tr] = await Promise.all([laadTex(d, true, h), laadTex(n, false, h), laadTex(r, false, h)]);
-  Object.assign(mat, { map: td, normalMap: tn, roughnessMap: tr, roughness: 1 });
-  mat.color.set(kleur); if (kleur.isColor) mat.color.copy(kleur); mat.normalScale.set(nschaal, nschaal); mat.needsUpdate = true;
+  return () => {
+    Object.assign(mat, { map: td, normalMap: tn, roughnessMap: tr, roughness: 1 });
+    if (kleur.isColor) mat.color.copy(kleur); else mat.color.set(kleur);
+    mat.normalScale.set(nschaal, nschaal); mat.needsUpdate = true;
+  };
 }
 async function laadLucht() {
-  const hdr = await new RGBELoader().setDataType(THREE.FloatType).loadAsync(ASSETS + 'belfast_sunset_puresky_1k.hdr');
+  const hdr = await new RGBELoader().setDataType(THREE.FloatType).loadAsync(ASSETS + BESTANDEN.lucht);
   hdr.mapping = THREE.EquirectangularReflectionMapping;
   const { data, width: w, height: h } = hdr.image;
   // De zon zoeken: de helderste pixel in de bovenste helft.
@@ -642,35 +660,46 @@ async function laadLucht() {
   const zonHdr = V(Math.cos(lat) * Math.cos(phi), Math.sin(lat), Math.cos(lat) * Math.sin(phi));
   // Lucht draaien zodat de zon links achter de woning staat (ongeveer 32 graden links van recht erachter): vanaf de voorkant zie je de gloed boven het dak.
   const gewenst = Math.atan2(-0.85, -0.53), heeft = Math.atan2(zonHdr.z, zonHdr.x), draai = (gewenst - heeft) * ZON_DRAAI_TEKEN;
-  scene.backgroundRotation.set(0, draai, 0); scene.environmentRotation.set(0, draai, 0);
   // Nevel in de kleur van de horizon, zodat de grond naadloos in de lucht overgaat.
-  let r = 0, g = 0, b = 0, k = 0; const yh = Math.floor(h / 2) - 4;
+  let r = 0, g = 0, b = 0, k = 0; const yh = Math.floor(h / 2) - Math.max(2, Math.round(h / 128));
   for (let x = 0; x < w; x++) { const i = (yh * w + x) * 4; r += data[i]; g += data[i + 1]; b += data[i + 2]; k++; }
   const LI = 0.38;
-  scene.background = hdr; scene.backgroundIntensity = LI;
-  scene.fog.color.setRGB(r / k * LI * 0.8, g / k * LI * 0.8, b / k * LI * 0.8, THREE.LinearSRGBColorSpace); scene.fog.near = 70; scene.fog.far = 260;
-  bloei.threshold = 1.3; bloei.strength = 0.32;
-  const pm = new THREE.PMREMGenerator(renderer);
-  scene.environment = pm.fromEquirectangular(hdr).texture; pm.dispose();
-  scene.environmentIntensity = 0.32;
-  sky.visible = false; const wolken = scene.getObjectByName('wolken'); if (wolken) wolken.visible = false;
-  hemi.intensity = 0.35;
-  const el = Math.max(zonHdr.y, Math.sin(THREE.MathUtils.degToRad(6)));
-  zonRichting.set(Math.cos(gewenst), 0, Math.sin(gewenst)).multiplyScalar(Math.sqrt(1 - el * el)); zonRichting.y = el;
-  zon.position.copy(zonRichting).multiplyScalar(80);
   status.zonHdr = { u: +u.toFixed(3), v: +v.toFixed(3), hoogteGraden: +(lat * 180 / Math.PI).toFixed(1) };
+  return () => {
+    scene.backgroundRotation.set(0, draai, 0); scene.environmentRotation.set(0, draai, 0);
+    scene.background = hdr; scene.backgroundIntensity = LI;
+    scene.fog.color.setRGB(r / k * LI * 0.8, g / k * LI * 0.8, b / k * LI * 0.8, THREE.LinearSRGBColorSpace); scene.fog.near = 70; scene.fog.far = 260;
+    bloei.threshold = 1.3; bloei.strength = 0.32;
+    const pm = new THREE.PMREMGenerator(renderer);
+    scene.environment = pm.fromEquirectangular(hdr).texture; pm.dispose();
+    scene.environmentIntensity = 0.32;
+    sky.visible = false; const wolken = scene.getObjectByName('wolken'); if (wolken) wolken.visible = false;
+    hemi.intensity = 0.35;
+    const el = Math.max(zonHdr.y, Math.sin(THREE.MathUtils.degToRad(6)));
+    zonRichting.set(Math.cos(gewenst), 0, Math.sin(gewenst)).multiplyScalar(Math.sqrt(1 - el * el)); zonRichting.y = el;
+    zon.position.copy(zonRichting).multiplyScalar(80);
+  };
 }
-const assetsKlaar = Promise.allSettled([
-  echt(mSteen, 'brick_wall_001_diffuse_1k.jpg', 'brick_wall_001_nor_gl_1k.jpg', 'brick_wall_001_rough_1k.jpg', steen, 1.1, new THREE.Color(1.45, 1.32, 1.22), 1),
-  echt(mDak, 'grey_roof_tiles_diff_1k.jpg', 'grey_roof_tiles_nor_gl_1k.jpg', 'grey_roof_tiles_rough_1k.jpg', dakpan, 2.4, 0xa8a8a8, 1),
-  echt(mKlinker, 'floor_klinkers_01_diff_1k.jpg', 'floor_klinkers_01_nor_gl_1k.jpg', 'floor_klinkers_01_rough_1k.jpg', klinker, 1.8, 0xffffff, 1),
-  laadLucht(),
+// Wissels worden in de tekenlus toegepast, met een korte overvloei van het oude naar het nieuwe beeld.
+const wissels = [];
+const ALLEEN_GETEKEND = new URLSearchParams(location.search).has('getekend');
+const texturenKlaar = ALLEEN_GETEKEND ? Promise.resolve() : Promise.allSettled([
+  echt(mSteen, BESTANDEN.steen, steen, 1.1, new THREE.Color(1.45, 1.32, 1.22), 1),
+  echt(mDak, BESTANDEN.dak, dakpan, 2.4, 0xa8a8a8, 1),
+  echt(mKlinker, BESTANDEN.klinker, klinker, 1.8, 0xffffff, 1),
 ]).then((uit) => {
-  const ok = uit.map((x) => x.status === 'fulfilled');
-  status.texturen = ok.slice(0, 3).every(Boolean) ? 'Poly Haven (1k)' : ok.slice(0, 3).some(Boolean) ? 'deels Poly Haven, deels getekend' : 'getekend (canvas), laden mislukt';
-  status.lucht = ok[3] ? 'HDRI belfast_sunset_puresky (1k)' : 'eigen verloop (HDRI laden mislukt)';
+  const ok = uit.filter((x) => x.status === 'fulfilled');
+  status.texturen = ok.length === 3 ? `Poly Haven (${BESTANDEN.label})` : ok.length ? 'deels Poly Haven, deels getekend' : 'getekend (canvas), laden mislukt';
   uit.forEach((x) => { if (x.status === 'rejected') console.warn('Niet geladen, terugval gebruikt:', x.reason); });
+  meting.texturenBinnen = performance.now();
+  if (ok.length) wissels.push({ soort: 'texturen', doe: () => ok.forEach((x) => x.value()) });
 });
+// De lucht pas laden als de texturen binnen zijn: zo komt het belangrijkste (de gevel) het eerst.
+const assetsKlaar = ALLEEN_GETEKEND ? Promise.resolve() : texturenKlaar.then(laadLucht).then((doe) => {
+  status.lucht = `HDRI belfast_sunset_puresky (${BESTANDEN.luchtLabel})`;
+  meting.luchtBinnen = performance.now();
+  wissels.push({ soort: 'lucht', doe });
+}, (e) => { status.lucht = 'eigen verloop (HDRI laden mislukt)'; console.warn('Niet geladen, terugval gebruikt:', e); meting.alles = performance.now(); });
 
 // Warm licht dat uit de ramen naar buiten valt (alleen jouw woning en buren links), plus lichtvlekken op de grond.
 function puntlicht(x, y, z, kracht, afstand) { const l = new THREE.PointLight(0xffa850, kracht, afstand, 2); l.position.set(x, y, z); scene.add(l); return l; }
@@ -716,11 +745,12 @@ camera.position.copy(thuisPositie()); controls.target.copy(THUIS_DOEL); controls
 const AANZICHT = {
   voor: { doel: V(-0.2, 1.7, D), van: V(1.6, 1.9, D + 9) },
   slaapkamer: { doel: V(0.9, 4.1, D), van: V(0.6, 3.6, D + 9) },
-  dak: { doel: V(0.4, 8, 1.2), van: V(-7, 11.5, 15.5) },
-  tuin: { doel: V(0, 1.2, -9.5), van: V(4.5, 6.5, -23) },
-  keuken: { doel: V(-1.6, 1.6, -D), van: V(-1.2, 2.2, -D - 8.5) },
-  badkamer: { doel: V(-1.55, 4.3, -D), van: V(-0.5, 3.8, -D - 8.5) },
-  achterboven: { doel: V(0.95, 4.1, -D), van: V(-0.5, 3.8, -D - 8.5) },
+  // Versie 3: elk standpunt gecontroleerd op vrij zicht (geen boom, heg, schutting of schuur ertussen), zie proef.zicht().
+  dak: { doel: V(0.4, 9.0, 1.2), van: V(-7, 11.5, 15.5) },
+  tuin: { doel: V(0, 1.2, -9.5), van: V(1.0, 7.5, -22) },
+  keuken: { doel: V(-1.6, 1.6, -D), van: V(1.4, 3.2, -11.2) },
+  badkamer: { doel: V(-1.55, 4.3, -D), van: V(1.2, 4.6, -11.5) },
+  achterboven: { doel: V(0.95, 4.1, -D), van: V(-1.0, 4.6, -11.5) },
 };
 
 let vlucht = null;
@@ -777,7 +807,7 @@ const ZONES = {
   wc: { naam: 'WC', laag: 'Begane grond', r: 3, zicht: 'voor', binnen: true },
   slaapkamer: { naam: 'Slaapkamer', laag: 'Eerste verdieping', r: 4, zicht: 'slaapkamer', binnen: true },
   kinderkamer: { naam: 'Kinderkamer', laag: 'Eerste verdieping', r: 5, zicht: 'achterboven', binnen: true },
-  gang: { naam: 'Gang', laag: 'Begane grond', r: 6, zicht: 'voor', binnen: true },
+  gang: { naam: 'Gang en trap', laag: 'Begane grond', r: 6, zicht: 'voor', binnen: true },
   zolder: { naam: 'Zolder', laag: 'Onder het dak', r: 7, zicht: 'dak', binnen: true },
   tuin: { naam: 'Tuin', laag: 'Achtertuin', r: 8, zicht: 'tuin' },
   dak: { naam: 'Dak en goot', laag: 'Buitenkant', r: 9, zicht: 'dak' },
@@ -790,18 +820,30 @@ const SNEL_NAAR = ['woonkamer', 'keuken', 'badkamer', 'slaapkamer', 'wc'];
 // ---------- Interface ----------
 const $ = (id) => document.getElementById(id);
 const blad_ = $('blad'), tegels = $('tegels'), chips = $('chips'), verder = $('verder');
-let huidig = null, gekozen = null;
+let huidig = null, gekozen = null, verplaatst = false;
+controls.addEventListener('start', () => { verplaatst = true; });
 
 function openZone(sleutel, { vlieg = true } = {}) {
   const z = ZONES[sleutel]; if (!z) return;
-  huidig = sleutel; gekozen = null;
+  huidig = sleutel; gekozen = null; verplaatst = true;
   $('bladtitel').textContent = z.naam;
   $('bladlaag').textContent = 'Jouw woning · ' + z.laag;
   tegels.replaceChildren(...elementenVoor(z.r).map((naam) => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'tegel'; b.textContent = naam; b.setAttribute('aria-pressed', 'false');
     b.onclick = () => { gekozen = naam; tegels.querySelectorAll('.tegel').forEach((t) => t.setAttribute('aria-pressed', String(t === b))); verder.disabled = false; verder.textContent = 'Verder met ' + naam.toLowerCase(); };
     return b;
-  }));
+  }), (() => {
+    // Altijd een uitweg als het onderdeel er niet tussen staat (versie 3).
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'tegel tegel-anders'; b.textContent = 'Iets anders'; b.setAttribute('aria-pressed', 'false');
+    b.onclick = () => {
+      gekozen = ANDERS; tegels.querySelectorAll('.tegel').forEach((t) => t.setAttribute('aria-pressed', String(t === b)));
+      $('anders').hidden = false; verder.textContent = 'Verder'; verder.disabled = $('anderstekst').value.trim().length < 2;
+      $('anderstekst').focus({ preventScroll: true }); blad_.scrollTo({ top: blad_.scrollHeight, behavior: RUSTIG ? 'auto' : 'smooth' });
+    };
+    return b;
+  })());
+  tegels.querySelectorAll('.tegel:not(.tegel-anders)').forEach((t) => t.addEventListener('click', () => { $('anders').hidden = true; }));
+  $('anders').hidden = true; $('anderstekst').value = '';
   verder.disabled = true; verder.textContent = 'Verder';
   $('andere').hidden = !z.binnen;
   chips.replaceChildren(...SNEL_NAAR.filter((k) => k !== sleutel).map((k) => {
@@ -815,17 +857,26 @@ function openZone(sleutel, { vlieg = true } = {}) {
 function sluitBlad() {
   document.body.classList.remove('open'); blad_.setAttribute('aria-hidden', 'true'); huidig = null;
   zetVerschuiving();
-  vliegNaar(thuisPositie(), THUIS_DOEL);
+  // Blijf bij het deel dat je bekeek, een stukje uitgezoomd (versie 3; Jeremiah: niet terug naar de voorkant).
+  if (vlucht) stapVlucht(vlucht.start + vlucht.duur);
+  const doel = controls.target.clone(), af = camera.position.clone().sub(doel);
+  vliegNaar(doel.clone().add(af.setLength(Math.min(controls.maxDistance, af.length() * 1.3))), doel, 400);
 }
 $('sluit').onclick = sluitBlad;
 addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (document.body.classList.contains('lijst-open')) sluitLijst(); else if (huidig) sluitBlad(); } });
-verder.onclick = () => meld(`Proef: in de app ga je nu verder met je melding over ${gekozen.toLowerCase()} in ${ZONES[huidig].naam.toLowerCase()}.`);
+const ANDERS = 'iets anders';
+$('anderstekst').addEventListener('input', () => { if (gekozen === ANDERS) verder.disabled = $('anderstekst').value.trim().length < 2; });
+verder.onclick = () => meld(gekozen === ANDERS
+  ? `Proef: in de app ga je nu verder met je melding: "${$('anderstekst').value.trim()}" (${ZONES[huidig].naam.toLowerCase()}).`
+  : `Proef: in de app ga je nu verder met je melding over ${gekozen.toLowerCase()} in ${ZONES[huidig].naam.toLowerCase()}.`);
 
 // Lijst
 $('ruimtes').replaceChildren(...LIJST.map((k) => {
   const b = document.createElement('button'); b.type = 'button'; b.className = 'tegel'; b.textContent = ZONES[k].naam;
   b.onclick = () => { sluitLijst(); openZone(k); }; return b;
 }));
+$('lijsttekst').addEventListener('input', () => { $('lijstverder').disabled = $('lijsttekst').value.trim().length < 2; });
+$('lijstverder').onclick = () => meld(`Proef: in de app ga je nu verder met je melding: "${$('lijsttekst').value.trim()}".`);
 function openLijst() { document.body.classList.add('lijst-open'); $('lijst').setAttribute('aria-hidden', 'false'); $('lijstterug').focus({ preventScroll: true }); }
 function sluitLijst() { document.body.classList.remove('lijst-open'); $('lijst').setAttribute('aria-hidden', 'true'); }
 $('lijstknop').onclick = openLijst; $('lijstterug').onclick = sluitLijst;
@@ -899,7 +950,7 @@ function formaat() {
   renderer.setSize(innerWidth, innerHeight, false); composer.setSize(innerWidth, innerHeight);
   bloei.resolution.set(innerWidth / 2, innerHeight / 2);
   zetVerschuiving();
-  if (!huidig && !vlucht) { camera.position.copy(thuisPositie()); controls.target.copy(THUIS_DOEL); controls.update(); }
+  if (!verplaatst && !huidig && !vlucht) { camera.position.copy(thuisPositie()); controls.target.copy(THUIS_DOEL); controls.update(); }
 }
 addEventListener('resize', formaat);
 
@@ -955,7 +1006,7 @@ function meterTekst() {
     `fps gem  ${s.fpsGem ?? '–'}   laagste 1%  ${s.fpsLaag1 ?? '–'}`,
     `frametijd ${s.msGem ?? '–'} ms (p99 ${s.msP99 ?? '–'})`,
     `draw calls ${i.calls}   driehoeken ${i.triangles.toLocaleString('nl-NL')}`,
-    `eerste beeld ${meting.zichtbaar ? Math.round(meting.zichtbaar) + ' ms' : '…'}  (frame ${meting.eersteFrame ? Math.round(meting.eersteFrame) : '…'} ms)`,
+    `eerste beeld ${meting.zichtbaar ? Math.round(meting.zichtbaar) + ' ms' : '…'}  texturen ${meting.texturen ? Math.round(meting.texturen) + ' ms' : '…'}  alles ${meting.alles ? Math.round(meting.alles) + ' ms' : '…'}`,
     `pixelratio ${renderer.getPixelRatio()}  ${innerWidth}×${innerHeight}`,
     `texturen ${status.texturen}`, `lucht ${status.lucht}`, `samengevoegd tot ${status.samengevoegd} meshes`, `gpu ${status.gpu}`,
   ].join('\n');
@@ -967,7 +1018,7 @@ window.meet = (ms = 3000) => new Promise((klaar) => {
   const k = () => {
     calls += renderer.info.render.calls; tris += renderer.info.render.triangles; n++;
     if (performance.now() - t0 < ms) requestAnimationFrame(k);
-    else { const s = samenvatting(meting.verzamel), w = meting.werk.slice().sort((a, b) => a - b); meting.verzamel = null; meting.werk = null; klaar(Object.assign(s || {}, { werkMsGem: +(w.reduce((a, b) => a + b, 0) / w.length).toFixed(2), werkMsP99: +w[Math.floor(w.length * 0.99)].toFixed(2), callsGem: Math.round(calls / n), driehoekenGem: Math.round(tris / n), pixelratio: renderer.getPixelRatio(), eersteBeeldMs: Math.round(meting.zichtbaar), eersteFrameMs: Math.round(meting.eersteFrame), texturen: status.texturen, lucht: status.lucht, gpu: status.gpu })); }
+    else { const s = samenvatting(meting.verzamel), w = meting.werk.slice().sort((a, b) => a - b); meting.verzamel = null; meting.werk = null; klaar(Object.assign(s || {}, { werkMsGem: +(w.reduce((a, b) => a + b, 0) / w.length).toFixed(2), werkMsP99: +w[Math.floor(w.length * 0.99)].toFixed(2), callsGem: Math.round(calls / n), driehoekenGem: Math.round(tris / n), pixelratio: renderer.getPixelRatio(), eersteBeeldMs: Math.round(meting.zichtbaar), texturenMs: Math.round(meting.texturen), allesMs: Math.round(meting.alles), texturen: status.texturen, lucht: status.lucht, gpu: status.gpu })); }
   };
   requestAnimationFrame(k);
 });
@@ -985,19 +1036,38 @@ function lus(nu) {
   pasVerschuivingToe();
   if (meting.werk) { const t = performance.now(); composer.render(); renderer.getContext().finish(); meting.werk.push(performance.now() - t); } else composer.render();
   plaatsMarkers();
-  if (eerste) { eerste = false; meting.eersteFrame = performance.now(); }
+  if (eerste) { eerste = false; meting.eersteFrame = meting.zichtbaar = performance.now(); $('laden').classList.add('weg'); }
+  if (wissels.length && !vloeit) pasWisselsToe();
   if (meterEl && nu - laatsteMeter > 500) { laatsteMeter = nu; meterEl.textContent = meterTekst(); }
 }
-// Het laadscherm blijft staan tot de echte texturen en de lucht er zijn (of mislukt zijn), maximaal 12 seconden.
-Promise.race([assetsKlaar, new Promise((r) => setTimeout(r, 12000))]).then(() => {
-  meting.assets = performance.now();
-  requestAnimationFrame(() => requestAnimationFrame(() => { meting.zichtbaar = performance.now(); $('laden').classList.add('weg'); }));
-});
+// Overvloeien: het huidige beeld wordt vastgezet op een tweede doek, de wissel gebeurt eronder, en het oude beeld vervaagt in 0,7 s.
+let vloeit = false;
+function pasWisselsToe() {
+  const ov = $('overvloei');
+  if (!RUSTIG) {
+    ov.width = canvas.width; ov.height = canvas.height;
+    ov.getContext('2d').drawImage(canvas, 0, 0);
+    ov.style.transition = 'none'; ov.style.opacity = '1'; vloeit = true;
+  }
+  for (const w of wissels.splice(0)) { w.doe(); if (w.soort === 'lucht') meting.alles = performance.now(); else meting.texturen = performance.now(); }
+  if (!RUSTIG) requestAnimationFrame(() => requestAnimationFrame(() => {
+    ov.style.transition = 'opacity 700ms ease'; ov.style.opacity = '0';
+    setTimeout(() => { vloeit = false; }, 760);
+  }));
+}
 renderer.setAnimationLoop(lus);
 document.addEventListener('visibilitychange', () => renderer.setAnimationLoop(document.hidden ? null : lus));
 
 // Voor tests: zet de camera in een vaste stand.
-window.proef = { openZone, sluitBlad, openLijst, sluitLijst, zet(van, doel) { camera.position.set(...van); controls.target.set(...doel); controls.update(); } };
+// Vrij zicht: staat er iets (boom, heg, schutting, schuur, dak) tussen een standpunt en het doel?
+function vrijZicht(van, doel) {
+  const r = new THREE.Raycaster(van, doel.clone().sub(van).normalize(), 0.3, van.distanceTo(doel) - 0.6);
+  const hits = r.intersectObjects([...doelen, mBladMesh, stammen], true);
+  return hits.length ? { vrij: false, op: +hits[0].distance.toFixed(2), wat: hits[0].object === mBladMesh ? 'blad (boom of heg)' : (hits[0].object.parent?.userData?.zone || hits[0].object.userData?.zone ? 'woning, tuin of schutting' : 'iets anders') } : { vrij: true };
+}
+window.proef = { openZone, sluitBlad, openLijst, sluitLijst, vrijZicht,
+  zicht: () => Object.fromEntries(Object.entries(AANZICHT).map(([k, a]) => [k, vrijZicht(a.van, a.doel)])),
+  zet(van, doel) { camera.position.set(...van); controls.target.set(...doel); controls.update(); } };
 
 function geenWebGL() {
   document.getElementById('laden').textContent = 'Je toestel kan de 3D-woning niet tonen. Kies je ruimte in de lijst.';
@@ -1010,4 +1080,5 @@ function geenWebGL() {
   if (q.get('zicht') === 'achter') { camera.position.set(-8, 8.5, -24); controls.target.set(0, 2.4, -6); controls.update(); }
   if (q.get('open')) openZone(q.get('open'));
   if (q.get('lijst')) openLijst();
+  if (q.get('kaal')) document.body.classList.add('kaal');
 }

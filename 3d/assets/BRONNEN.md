@@ -20,3 +20,32 @@ Keuze gemaakt uit voorbeeldplaatjes van Poly Haven (vergeleken: `red_brick_03`, 
 Downloadadressen hebben de vorm `https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/<naam>/<bestand>` en `https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/<bestand>`.
 
 Niet gedownload: grastextuur en bladeren (blijven in code getekend), trottoir- en terrastegels (blijven in code getekend; geen passende Nederlandse 30 × 30-tegel bij Poly Haven).
+
+## Afgeleide bestanden (versie 3, 06-12-2026)
+
+Gemaakt met ImageMagick 7.1.2 op deze Mac uit de originelen hierboven; geen nieuwe downloads, licentie blijft CC0. Texturen: WebP kwaliteit 80 (normal maps 92), methode 6. Lucht: verkleind naar 512 × 256, Radiance .hdr. Posters: eigen render van de woning met de getekende texturen (`?getekend=1&kaal=1`), WebP kwaliteit 50.
+
+| Bestand | Bytes | Gebruikt door |
+|---|---|---|
+| `klein/belfast_sunset_puresky_512.hdr` | 338823 | telefoon |
+| `klein/brick_wall_001_diffuse_1k.webp` | 152914 | desktop |
+| `klein/brick_wall_001_diffuse_512.webp` | 43368 | telefoon |
+| `klein/brick_wall_001_nor_gl_512.webp` | 101944 | telefoon |
+| `klein/brick_wall_001_rough_1k.webp` | 39026 | desktop |
+| `klein/brick_wall_001_rough_512.webp` | 11568 | telefoon |
+| `klein/floor_klinkers_01_diff_1k.webp` | 359868 | desktop |
+| `klein/floor_klinkers_01_diff_512.webp` | 90592 | telefoon |
+| `klein/floor_klinkers_01_nor_gl_1k.webp` | 382654 | desktop |
+| `klein/floor_klinkers_01_nor_gl_512.webp` | 108086 | telefoon |
+| `klein/floor_klinkers_01_rough_1k.webp` | 154812 | desktop |
+| `klein/floor_klinkers_01_rough_512.webp` | 43478 | telefoon |
+| `klein/grey_roof_tiles_diff_1k.webp` | 177172 | desktop |
+| `klein/grey_roof_tiles_diff_512.webp` | 55868 | telefoon |
+| `klein/grey_roof_tiles_nor_gl_1k.webp` | 176360 | desktop |
+| `klein/grey_roof_tiles_nor_gl_512.webp` | 55306 | telefoon |
+| `klein/grey_roof_tiles_rough_1k.webp` | 51236 | desktop |
+| `klein/grey_roof_tiles_rough_512.webp` | 13946 | telefoon |
+| `poster-desktop.webp` | 46834 | laadscherm desktop |
+| `poster-telefoon.webp` | 20676 | laadscherm telefoon |
+
+Telefoon laadt de `_512`-bestanden (samen 862.979 bytes met de lucht), desktop de `_1k.webp`-bestanden plus `brick_wall_001_nor_gl_1k.jpg` (de WebP-versie daarvan was groter en is weggelaten) en `belfast_sunset_puresky_1k.hdr`.
