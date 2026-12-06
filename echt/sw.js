@@ -4,10 +4,10 @@
 // Afweging (r. 1383 in Probeersels, "startscherm cachen"): online haalt hij altijd eerst de nieuwste versie,
 // zodat een push op GitHub meteen zichtbaar is; duurt dat langer dan WACHT ms of is er geen netwerk,
 // dan opent de laatst bewaarde versie.
-const APP = 'upk-echt-v1';
+const APP = 'upk-echt-v3';
 const LOS = 'upk-echt-los-v1';
 const WACHT = 2500;
-const KERN = ['app.html', 'config.js', 'echt.js', 'dcplayer.js', 'bundel.js', 'manifest.webmanifest', 'woning-voor.webp', 'woning-dossier.webp', 'woning-breed.webp', 'woning-pas.webp', '3d/index.html', '3d/woning.js'];
+const KERN = ['app.html', 'config.js', 'echt.js', 'dcplayer.js', 'bundel.js', 'manifest.webmanifest', 'woning-voor.webp', 'woning-dossier.webp', 'woning-breed.webp', 'woning-pas.webp', '3d/index.html', '3d/woning.js', 'icoon-32.png', 'icoon-180.png', 'icoon-192.png', 'icoon-512.png'];
 // cdn.jsdelivr.net: three.js voor de 3D-woning (fix 3, 05-12-2026), zodat hij de tweede keer meteen opent.
 const BUITEN = ['fonts.googleapis.com', 'fonts.gstatic.com', 'images.unsplash.com', 'cdn.jsdelivr.net'];
 const MAX_LOS = 80;
@@ -52,6 +52,18 @@ async function eigen(req) {
   }
 }
 
+// Ronde 3 (06-12-2026, "dat die woning dan [...] inlaat"): de woningbeelden komen meteen uit de bewaarde versie en worden op de
+// achtergrond ververst. Eerst het netwerk afwachten liet de woning bij elke terugkeer naar Start opnieuw binnenkomen.
+async function beeld(req) {
+  const url = new URL(req.url);
+  const sleutel = url.origin + url.pathname;
+  const cache = await caches.open(APP);
+  const oud = await cache.match(sleutel);
+  const nieuw = fetch(req).then((res) => { if (res.ok) cache.put(sleutel, res.clone()); return res; });
+  if (oud) { nieuw.catch(() => {}); return oud; }
+  return nieuw;
+}
+
 // Letters en foto's van buiten: de bewaarde versie meteen, op de achtergrond verversen.
 async function buiten(req) {
   const cache = await caches.open(LOS);
@@ -72,6 +84,7 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.pathname.includes('/auth/v1/') || url.pathname.includes('/rest/v1/')) return; // inloggen en gegevens: nooit bewaren
-  if (url.origin === self.location.origin) e.respondWith(eigen(req));
+  if (url.origin === self.location.origin && /\/woning-[a-z]+\.webp$/.test(url.pathname)) e.respondWith(beeld(req));
+  else if (url.origin === self.location.origin) e.respondWith(eigen(req));
   else if (BUITEN.includes(url.hostname)) e.respondWith(buiten(req));
 });

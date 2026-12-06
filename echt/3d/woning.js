@@ -820,7 +820,7 @@ const SNEL_NAAR = ['woonkamer', 'keuken', 'badkamer', 'slaapkamer', 'wc'];
 // ---------- Interface ----------
 const $ = (id) => document.getElementById(id);
 const blad_ = $('blad'), tegels = $('tegels'), chips = $('chips'), verder = $('verder');
-let huidig = null, gekozen = null, verplaatst = false;
+let huidig = null, gekozen = null, verplaatst = false, doorTimer = 0;
 controls.addEventListener('start', () => { verplaatst = true; });
 
 function openZone(sleutel, { vlieg = true } = {}) {
@@ -830,21 +830,22 @@ function openZone(sleutel, { vlieg = true } = {}) {
   $('bladlaag').textContent = 'Jouw woning · ' + z.laag;
   tegels.replaceChildren(...elementenVoor(z.r).map((naam) => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'tegel'; b.textContent = naam; b.setAttribute('aria-pressed', 'false');
-    b.onclick = () => { gekozen = naam; tegels.querySelectorAll('.tegel').forEach((t) => t.setAttribute('aria-pressed', String(t === b))); verder.disabled = false; verder.textContent = 'Verder met ' + naam.toLowerCase(); };
+    // Ronde 3, punt 2 (06-12-2026, "Ik heb al buitenkraan geklikt en dat is dus wat ik wil hebben"): één tik is genoeg. De tegel kleurt even groen en je gaat door.
+    b.onclick = () => { gekozen = naam; tegels.querySelectorAll('.tegel').forEach((t) => t.setAttribute('aria-pressed', String(t === b))); verder.hidden = true; clearTimeout(doorTimer); doorTimer = setTimeout(gaDoor, RUSTIG ? 0 : 180); };
     return b;
   }), (() => {
     // Altijd een uitweg als het onderdeel er niet tussen staat (versie 3).
     const b = document.createElement('button'); b.type = 'button'; b.className = 'tegel tegel-anders'; b.textContent = 'Iets anders'; b.setAttribute('aria-pressed', 'false');
     b.onclick = () => {
       gekozen = ANDERS; tegels.querySelectorAll('.tegel').forEach((t) => t.setAttribute('aria-pressed', String(t === b)));
-      $('anders').hidden = false; verder.textContent = 'Verder'; verder.disabled = $('anderstekst').value.trim().length < 2;
+      $('anders').hidden = false; verder.hidden = false; verder.textContent = 'Verder'; verder.disabled = $('anderstekst').value.trim().length < 2;
       $('anderstekst').focus({ preventScroll: true }); blad_.scrollTo({ top: blad_.scrollHeight, behavior: RUSTIG ? 'auto' : 'smooth' });
     };
     return b;
   })());
   tegels.querySelectorAll('.tegel:not(.tegel-anders)').forEach((t) => t.addEventListener('click', () => { $('anders').hidden = true; }));
   $('anders').hidden = true; $('anderstekst').value = '';
-  verder.disabled = true; verder.textContent = 'Verder';
+  verder.disabled = true; verder.hidden = true; verder.textContent = 'Verder'; clearTimeout(doorTimer);
   $('andere').hidden = !z.binnen;
   chips.replaceChildren(...SNEL_NAAR.filter((k) => k !== sleutel).map((k) => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = ZONES[k].naam; b.onclick = () => openZone(k); return b;
@@ -863,6 +864,38 @@ function sluitBlad() {
   vliegNaar(doel.clone().add(af.setLength(Math.min(controls.maxDistance, af.length() * 1.3))), doel, 400);
 }
 $('sluit').onclick = sluitBlad;
+// Ronde 3, punt 1 (06-12-2026, "dat je het ook weg kan sliden"): het blad volgt je vinger naar beneden en sluit bij een flinke veeg
+// (verder dan een kwart van het blad, of snel). Anders veert het terug. Alleen op een telefoon (op desktop staat het blad rechts).
+(function () {
+  let start = null, dy = 0, t0 = 0, laatst = 0, vy = 0;
+  const magBeginnen = (e) => innerWidth < 820 && document.body.classList.contains('open') && !e.target.closest('input') &&
+    (e.target.closest('.greep, .bladkop') || blad_.scrollTop <= 0);
+  function begin(y, e) { if (!magBeginnen(e)) return; start = y; dy = 0; t0 = laatst = performance.now(); vy = 0; }
+  function beweeg(y, e) {
+    if (start === null) return;
+    const d = y - start;
+    if (!document.body.classList.contains('vegen')) { if (d < 8) { if (d < -4) start = null; return; } document.body.classList.add('vegen'); }
+    if (e.cancelable) e.preventDefault();
+    const nu = performance.now(); vy = (d - dy) / Math.max(1, nu - laatst); laatst = nu; dy = Math.max(0, d);
+    blad_.style.transform = 'translateY(' + dy + 'px)';
+  }
+  function eind() {
+    if (start === null) return;
+    start = null;
+    if (!document.body.classList.contains('vegen')) return;
+    document.body.classList.remove('vegen');
+    blad_.style.transform = '';
+    if (dy > blad_.offsetHeight * 0.25 || vy > 0.6) { sluitBlad(); geenKlik = performance.now(); }
+  }
+  let geenKlik = 0;
+  blad_.addEventListener('click', (e) => { if (performance.now() - geenKlik < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
+  blad_.addEventListener('touchstart', (e) => begin(e.touches[0].clientY, e), { passive: true });
+  blad_.addEventListener('touchmove', (e) => beweeg(e.touches[0].clientY, e), { passive: false });
+  blad_.addEventListener('touchend', eind); blad_.addEventListener('touchcancel', eind);
+  blad_.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') begin(e.clientY, e); });
+  addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') beweeg(e.clientY, e); });
+  addEventListener('pointerup', (e) => { if (e.pointerType === 'mouse') eind(); });
+})();
 addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (document.body.classList.contains('lijst-open')) sluitLijst(); else if (huidig) sluitBlad(); } });
 const ANDERS = 'iets anders';
 $('anderstekst').addEventListener('input', () => { if (gekozen === ANDERS) verder.disabled = $('anderstekst').value.trim().length < 2; });
@@ -886,6 +919,11 @@ if (APP) {
     try { uitApp = new URL(document.referrer).pathname.endsWith('/app.html') && history.length > 1; } catch (e) {}
     if (uitApp) history.back(); else location.replace('../app.html#/' + VAN);
   };
+}
+function gaDoor() {
+  if (!huidig || !gekozen) return;
+  if (APP) { naarMelden(ZONES[huidig].naam, gekozen, ''); return; }
+  meld(`Proef: in de app ga je nu verder met je melding over ${gekozen.toLowerCase()} in ${ZONES[huidig].naam.toLowerCase()}.`);
 }
 verder.onclick = () => APP ? (gekozen === ANDERS ? naarMelden(ZONES[huidig].naam, '', $('anderstekst').value.trim()) : naarMelden(ZONES[huidig].naam, gekozen, ''))
   : meld(gekozen === ANDERS

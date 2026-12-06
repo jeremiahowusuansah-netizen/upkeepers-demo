@@ -9,7 +9,9 @@
   // Hoe diep we in de app zitten (0 = het eerste scherm van dit bezoek). Staat in history.state, zodat terug het weet.
   let diepte = -1;
   // Schermen die dit bezoek al te zien waren: daar speelt de intro-animatie niet opnieuw (fix 7, 05-12-2026).
+  // Ronde 3 (06-12-2026): bewaard in sessionStorage, zodat ook terug uit de 3D-woning (een nieuwe pagina) Start meteen staat.
   const gezien = new Set();
+  try { JSON.parse(sessionStorage.getItem('upk-gezien') || '[]').forEach((n) => gezien.add(n)); } catch (e) {}
   const letters = new Set();
 
   class DCLogic {
@@ -120,7 +122,7 @@
     const inst = new def.Component(props);
     Object.assign(inst.state, query);
     current = { def, inst };
-    helmet.innerHTML = def.helmet;
+    helmet.innerHTML = lettersCss(def.helmet);
     // Fix 7: de letters (Google Fonts) blijven staan tussen schermen. Elke keer opnieuw invoegen liet de letters op iOS even
     // terugvallen naar de systeemletter. Een stijlblad dat er al is, wordt niet nog eens geladen.
     for (const l of Array.from(helmet.querySelectorAll('link[rel=stylesheet][href]'))) {
@@ -132,6 +134,7 @@
     // Eerder speelde elke keer de intro (letters en woning schoven 0,9 tot 1,4 s in beeld over de foto).
     if (gezien.has(name)) klaarMetIntro();
     gezien.add(name);
+    try { sessionStorage.setItem('upk-gezien', JSON.stringify(Array.from(gezien))); } catch (e) {}
     if (inst.componentDidMount) inst.componentDidMount();
     window.scrollTo(0, 0);
   }
@@ -162,6 +165,7 @@
       .replace(/\son[A-Z][a-zA-Z]*=""/g, '')
       .replace(/\s(disabled|checked)="(false|)"/g, '');
     current.reg = reg;
+    html = letters2(html);
     const tpl = document.createElement('div');
     tpl.innerHTML = html;
     if (fresh) {
@@ -180,8 +184,66 @@
     const phone = /width:\s*390px/.test(root.getAttribute('style') || '');
     root.classList.add(phone ? 'dc-tel' : 'dc-desk');
     root.classList.toggle('groter', phone && (window.UPK || {}).tekst === 'groter');
+    kleurBoven();
     const want = phone ? 'width=device-width, initial-scale=1, viewport-fit=cover' : 'width=1280';
     if (viewport.getAttribute('content') !== want) viewport.setAttribute('content', want);
+  }
+
+  // ---------- leesbaarheid (ronde 3, 06-12-2026) ----------
+  // "ik merk ook dat ik gewoon iets beter mijn best moet doen om dingen te kunnen lezen ten opzichte van andere apps op mijn telefoon":
+  // op de telefoon gaat de tekst tot en met 17 px een stap omhoog (hoofdtekst 16 -> 17 px, secundair 14 -> 15 px, zoals iOS); koppen
+  // vanaf 18 px blijven bij Normaal staan. Groter: tekst nog eens 2 px (17 -> 19 px), kleine labels 1 px, koppen 2 px.
+  // Licht (300) wordt gewoon (400). Desktopschermen (beheer) houden hun maten.
+  // Eerder deed Groter een zoom van 110 % op het hele scherm; die schoof de opmaak op de iPhone op.
+  function normaal(px) { return px <= 10 ? px : px <= 17 ? px + 1 : px; }
+  function groter(px) { return normaal(px) + (px <= 10 ? 1 : px <= 13 ? 1 : 2); }
+  (function () {
+    let n = '', g = '';
+    for (let px = 8; px <= 72; px++) { n += '--fs' + px + ':' + normaal(px) + 'px;'; g += '--fs' + px + ':' + groter(px) + 'px;'; }
+    const st = document.createElement('style');
+    st.textContent = '.dc-tel{' + n + '--fw300:400}.dc-tel.groter{' + g + '}' +
+      // Ronde 3, punt 5: bovenaan op een groene kop loopt het groen door als je verder trekt dan de bovenkant (terugveren op iOS).
+      '[data-boven="groen"]::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:100vh;background:var(--boven-kleur,#0B3520);pointer-events:none}' +
+      'html,body{overscroll-behavior-y:none}';
+    document.head.appendChild(st);
+  })();
+  const FS = /font-size:\s*(\d+)px/g, FW = /font-weight:\s*300\b/g;
+  function letters2(t) { return t.replace(FS, (_, px) => 'font-size: var(--fs' + px + ', ' + px + 'px)').replace(FW, 'font-weight: var(--fw300, 300)'); }
+  // In de stijlbladen van een scherm: niet in de menubalk (de labels onder de iconen blijven zoals in iOS).
+  function lettersCss(h) {
+    return h.replace(/<style>([\s\S]*?)<\/style>/g, (_, css) => '<style>' + css.split('}').map((r) => /tabbalk/.test(r) ? r : letters2(r)).join('}') + '</style>');
+  }
+
+  // ---------- groen tot de bovenrand (ronde 3, punt 5; statusbalk 06-12-2026) ----------
+  // Een scherm met een groene kop (data-boven="groen" op het scrollvak: Start, Welkom, Lidmaatschap) loopt groen door tot de bovenrand:
+  // de band onder de statusbalk van iOS (app.html, --band) is dan helemaal groen. Scrol je, dan gaat de onderkant van die band
+  // geleidelijk naar het zand van de pagina, en een vaste kop (Lidmaatschap) wordt doorzichtig (--groen, 1 -> 0), zodat er nooit hard
+  // groen over tekst ligt. Op een licht scherm loopt de band van groen (achter de klok) zacht over in zand.
+  // theme-color blijft altijd het groen #0A341E (06-12-2026): met black-translucent staat de witte klok van iOS altijd op groen.
+  const GROEN = [10, 52, 30], ZAND = [236, 229, 215];
+  let bovenVak = null;
+  function kleurBoven() {
+    const root = app.firstElementChild;
+    const vak = root && root.classList.contains('dc-tel') ? root.querySelector('[data-boven="groen"]') : null;
+    if (vak !== bovenVak) {
+      if (bovenVak) bovenVak.removeEventListener('scroll', zetBoven);
+      bovenVak = vak;
+      if (vak) vak.addEventListener('scroll', zetBoven, { passive: true });
+    }
+    zetBoven();
+  }
+  function zetBoven() {
+    const root = app.firstElementChild;
+    let onder = '#ECE5D7';
+    if (bovenVak && root) {
+      const tot = +bovenVak.getAttribute('data-boven-tot') || 300;
+      // data-band="van tot": vanaf waar de band onder de klok overloopt naar zand (Start: pas na het groen en de woning).
+      const band = (bovenVak.getAttribute('data-band') || '0 ' + tot).split(' ').map(Number);
+      const t = Math.max(0, Math.min(1, (bovenVak.scrollTop - band[0]) / (band[1] - band[0])));
+      onder = 'rgb(' + GROEN.map((c, i) => Math.round(c + (ZAND[i] - c) * t)).join(',') + ')';
+      root.style.setProperty('--groen', String(Math.max(0, 1 - bovenVak.scrollTop / Math.min(tot, 160)).toFixed(3)));
+    }
+    if (document.documentElement.style.getPropertyValue('--band-onder') !== onder) document.documentElement.style.setProperty('--band-onder', onder);
   }
 
   // ---------- kleine DOM-morph, zodat animaties, scroll en focus blijven staan ----------
@@ -244,6 +306,20 @@
   app.addEventListener('pointerdown', (e) => fire('pointerdown', e));
   app.addEventListener('pointerup', (e) => fire('pointerup', e));
   app.addEventListener('pointerleave', (e) => fire('pointerleave', e), true);
+
+  // Ronde 3, punt 4 ("dat die woning dan [...] inlaat"): de vier woningbeelden worden één keer gedecodeerd en blijven in een
+  // verborgen houder staan. Zo hoeft de telefoon het beeld bij terug naar Start niet opnieuw te laden of te decoderen.
+  (function () {
+    const houder = document.createElement('div');
+    houder.setAttribute('aria-hidden', 'true');
+    houder.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;overflow:hidden;opacity:0.01;pointer-events:none;z-index:-1';
+    for (const f of ['woning-voor.webp', 'woning-dossier.webp', 'woning-breed.webp', 'woning-pas.webp']) {
+      const i = new Image(); i.decoding = 'sync'; i.loading = 'eager'; i.alt = ''; i.src = f; i.style.cssText = 'width:1px;height:1px';
+      houder.appendChild(i);
+      if (i.decode) i.decode().catch(() => {});
+    }
+    document.body.appendChild(houder);
+  })();
 
   window.addEventListener('hashchange', go);
   window.UPKnaar = (to) => { location.hash = '#/' + to; };

@@ -6,24 +6,39 @@
 <meta name="robots" content="noindex, nofollow">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://images.unsplash.com; connect-src 'self' https://*.supabase.co https://api.pdok.nl; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta name="theme-color" content="#ECE5D7">
+<meta name="theme-color" content="#0A341E">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="UPKeepers">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icoon-180.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icoon-32.png">
+<link rel="preload" as="image" href="woning-voor.webp" type="image/webp">
 <title>UPKeepers</title>
 <style>
 html,body{margin:0;background:#ECE5D7;-webkit-text-size-adjust:100%}
+/* App-icoon en groene statusbalk (06-12-2026, "dat stukje is beige. En ik denk dat het net beter uit de verf komt als dat ook groen is"):
+   met black-translucent loopt de pagina onder de statusbalk van iOS door en is de klok wit. Het scherm begint onder de veilige zone
+   (--band: de veilige zone plus een kwart, 47 -> 59 px), zodat er nooit een knop of tekst onder de klok staat. In die band ligt groen
+   tot net onder de klok en daarna een zachte overgang naar wat eronder staat (--band-onder): zand op lichte schermen, groen bovenaan
+   een groene kop (dcplayer.js, zetBoven). De overgang ligt in de band zelf, nooit over tekst. Zonder veilige zone (desktop, Android,
+   Safari in de browser) is de band 0 en verandert er niets. */
+:root{--veilig:env(safe-area-inset-top,0px);--band:calc(var(--veilig) * 1.25);--band-onder:#ECE5D7}
+@supports (width:round(up,1.5px,1px)){:root{--band:round(up,calc(var(--veilig) * 1.25),1px)}}
+body{box-sizing:border-box;padding-top:var(--band)}
+html{background:linear-gradient(180deg,#0A341E 0,#0A341E calc(var(--veilig) * .75),calc(var(--veilig) * .95),var(--band-onder) calc(var(--band) + 1px),#ECE5D7 calc(var(--band) + 1px)) top/100% 100% no-repeat,#ECE5D7}
+body{background:transparent}
+/* Terugveren bovenin: wat boven de pagina zichtbaar wordt, is groen. */
+@media (max-width:599px){html{background-color:#0A341E}}
 *{scrollbar-width:none}
 *::-webkit-scrollbar{display:none;width:0;height:0}
 a,button{-webkit-tap-highlight-color:transparent}
 button{touch-action:manipulation}
 /* Fix 2 (05-12-2026): geen maximum op een telefoon; bij 430 px bleef op een iPhone Pro Max (440 pt) links en rechts een streepje van 5 px zand zichtbaar. */
-.dc-tel{width:100%!important;max-width:none!important;height:100vh!important;height:100dvh!important;max-height:none!important;margin:0 auto!important}
+.dc-tel{width:100%!important;max-width:none!important;height:calc(100vh - var(--band))!important;height:calc(100dvh - var(--band))!important;max-height:none!important;margin:0 auto!important}
 @media (min-width:600px){.dc-tel{max-width:390px!important;max-height:844px!important;margin:24px auto!important;border-radius:36px;box-shadow:0 30px 80px -40px rgba(10,52,30,.45)}}
-.dc-tel.groter{zoom:1.1;width:calc(100% / 1.1)!important;height:calc(100vh / 1.1)!important;height:calc(100dvh / 1.1)!important}
-@media (min-width:600px){.dc-tel.groter{max-width:calc(390px / 1.1)!important;max-height:calc(844px / 1.1)!important}}
+/* Ronde 3 (06-12-2026): Groter is geen zoom van 110 % meer (die schoof de opmaak op de iPhone op), maar een grotere letter: zie dcplayer.js, leesbaarheid. */
 </style>
 <script>
   window.UPK = { woningtype: 'tussenwoning' };
