@@ -1,7 +1,7 @@
 {
-  "name": "UPKeepers",
-  "short_name": "UPKeepers",
-  "description": "UPKeepers, jouw woningassistent.",
+  "name": "upkeepers",
+  "short_name": "upkeepers",
+  "description": "upkeepers, jouw woningassistent.",
   "lang": "nl",
   "id": "./app.html",
   "start_url": "./app.html",

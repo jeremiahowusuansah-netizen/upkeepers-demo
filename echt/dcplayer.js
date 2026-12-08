@@ -161,7 +161,7 @@
     const reg = [];
     let html = render(def.body, inst.renderVals(), reg);
     html = html
-      .replace(/\son(Click|Change|Input|Blur|PointerDown|PointerUp|PointerLeave)="__h(\d+)"/g, (_, ev, id) => ' data-on-' + ev.toLowerCase() + '="' + id + '"')
+      .replace(/\son(Click|Change|Input|Blur|PointerDown|PointerUp|PointerLeave|KeyDown)="__h(\d+)"/g, (_, ev, id) => ' data-on-' + ev.toLowerCase() + '="' + id + '"')
       .replace(/\son[A-Z][a-zA-Z]*=""/g, '')
       .replace(/\s(disabled|checked)="(false|)"/g, '');
     current.reg = reg;
@@ -303,6 +303,7 @@
   app.addEventListener('input', (e) => { fire('change', e) || fire('input', e); });
   app.addEventListener('change', (e) => { if (e.target.type === 'checkbox' || e.target.nodeName === 'SELECT') fire('change', e); });
   app.addEventListener('focusout', (e) => fire('blur', e));
+  app.addEventListener('keydown', (e) => fire('keydown', e)); // ronde 4: Enter op het toetsenbord
   app.addEventListener('pointerdown', (e) => fire('pointerdown', e));
   app.addEventListener('pointerup', (e) => fire('pointerup', e));
   app.addEventListener('pointerleave', (e) => fire('pointerleave', e), true);

@@ -172,9 +172,14 @@
       let data = {};
       try { data = JSON.parse(res.tekst) || {}; } catch (e) {}
       const docs = (data.response || {}).docs || [];
+      const nummer = (x) => x.huisnummer + (x.huisletter || '') + (x.huisnummertoevoeging ? '-' + x.huisnummertoevoeging : '');
       const d = docs.find((x) => ((x.huisletter || '') + (x.huisnummertoevoeging || '')).toUpperCase() === extra);
-      if (!d) return null;
-      return { straat: d.straatnaam, nummer: d.huisnummer + (d.huisletter || '') + (d.huisnummertoevoeging ? '-' + d.huisnummertoevoeging : ''), plaats: d.woonplaatsnaam };
+      // Ronde 4 (08-12-2026): zonder letter getypt terwijl er op dit nummer meer adressen zijn (12, 12A, 12-2): noem ze.
+      // Bestaat het nummer zonder letter niet (alleen 1A, 1B), dan is het adres nog niet compleet.
+      const alle = [...new Set(docs.map(nummer))];
+      const lijst = alle.slice(0, 4).join(', ') + (alle.length > 4 ? ' en meer' : '');
+      if (!d) return !extra && alle.length ? { straat: docs[0].straatnaam, nummer: hn[1], plaats: docs[0].woonplaatsnaam, meer: lijst, onvolledig: true } : null;
+      return { straat: d.straatnaam, nummer: nummer(d), plaats: d.woonplaatsnaam, meer: !extra && alle.length > 1 ? lijst : '' };
     },
 
     // Een melding uit het scherm Klus melden. Geeft het klusnummer terug, zoals KL-2026-0007.
@@ -237,7 +242,7 @@
   if (sessie) {
     window.UPK.naam = sessie.naam;
     try { const a = JSON.parse(localStorage.getItem(ADRES) || 'null'); if (a && a.id === sessie.id) window.UPK.adres = a; } catch (e) {}
-    window.UPK_START = sessie.beheerder ? 'CAdminToewijzen' : 'CStart';
+    window.UPK_START = 'CStart'; // Ronde 4 (08-12-2026): ook het beheer opent op het startscherm van de klant.
   } else {
     window.UPK_START = 'GInlog';
   }
