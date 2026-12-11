@@ -217,10 +217,10 @@
   // ---------- groen tot de bovenrand (ronde 3, punt 5; statusbalk 06-12-2026) ----------
   // Een scherm met een groene kop (data-boven="groen" op het scrollvak: Start, Welkom, Lidmaatschap) loopt groen door tot de bovenrand:
   // de band onder de statusbalk van iOS (app.html, --band) is dan helemaal groen. Scrol je, dan gaat de onderkant van die band
-  // geleidelijk naar het zand van de pagina, en een vaste kop (Lidmaatschap) wordt doorzichtig (--groen, 1 -> 0), zodat er nooit hard
-  // groen over tekst ligt. Op een licht scherm loopt de band van groen (achter de klok) zacht over in zand.
+  // geleidelijk naar het wit van de pagina (12-12-2026, was zand), en een vaste kop (Lidmaatschap) wordt doorzichtig (--groen, 1 -> 0), zodat er nooit hard
+  // groen over tekst ligt. Op een licht scherm loopt de band van groen (achter de klok) zacht over in wit.
   // theme-color blijft altijd het groen #0A341E (06-12-2026): met black-translucent staat de witte klok van iOS altijd op groen.
-  const GROEN = [10, 52, 30], ZAND = [236, 229, 215];
+  const GROEN = [10, 52, 30], WIT = [255, 255, 255];
   let bovenVak = null;
   function kleurBoven() {
     const root = app.firstElementChild;
@@ -234,13 +234,13 @@
   }
   function zetBoven() {
     const root = app.firstElementChild;
-    let onder = '#ECE5D7';
+    let onder = '#FFFFFF';
     if (bovenVak && root) {
       const tot = +bovenVak.getAttribute('data-boven-tot') || 300;
-      // data-band="van tot": vanaf waar de band onder de klok overloopt naar zand (Start: pas na het groen en de woning).
+      // data-band="van tot": vanaf waar de band onder de klok overloopt naar wit (Start: pas na het groen en de woning).
       const band = (bovenVak.getAttribute('data-band') || '0 ' + tot).split(' ').map(Number);
       const t = Math.max(0, Math.min(1, (bovenVak.scrollTop - band[0]) / (band[1] - band[0])));
-      onder = 'rgb(' + GROEN.map((c, i) => Math.round(c + (ZAND[i] - c) * t)).join(',') + ')';
+      onder = 'rgb(' + GROEN.map((c, i) => Math.round(c + (WIT[i] - c) * t)).join(',') + ')';
       root.style.setProperty('--groen', String(Math.max(0, 1 - bovenVak.scrollTop / Math.min(tot, 160)).toFixed(3)));
     }
     if (document.documentElement.style.getPropertyValue('--band-onder') !== onder) document.documentElement.style.setProperty('--band-onder', onder);

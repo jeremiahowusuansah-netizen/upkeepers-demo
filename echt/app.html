@@ -17,17 +17,17 @@
 <link rel="preload" as="image" href="woning-voor.webp" type="image/webp">
 <title>upkeepers</title>
 <style>
-html,body{margin:0;background:#ECE5D7;-webkit-text-size-adjust:100%}
+html,body{margin:0;background:#FFFFFF;-webkit-text-size-adjust:100%}
 /* App-icoon en groene statusbalk (06-12-2026, "dat stukje is beige. En ik denk dat het net beter uit de verf komt als dat ook groen is"):
    met black-translucent loopt de pagina onder de statusbalk van iOS door en is de klok wit. Het scherm begint onder de veilige zone
    (--band: de veilige zone plus een kwart, 47 -> 59 px), zodat er nooit een knop of tekst onder de klok staat. In die band ligt groen
-   tot net onder de klok en daarna een zachte overgang naar wat eronder staat (--band-onder): zand op lichte schermen, groen bovenaan
+   tot net onder de klok en daarna een zachte overgang naar wat eronder staat (--band-onder): wit op lichte schermen (12-12-2026, was zand), groen bovenaan
    een groene kop (dcplayer.js, zetBoven). De overgang ligt in de band zelf, nooit over tekst. Zonder veilige zone (desktop, Android,
    Safari in de browser) is de band 0 en verandert er niets. */
-:root{--veilig:env(safe-area-inset-top,0px);--band:calc(var(--veilig) * 1.25);--band-onder:#ECE5D7}
+:root{--veilig:env(safe-area-inset-top,0px);--band:calc(var(--veilig) * 1.25);--band-onder:#FFFFFF}
 @supports (width:round(up,1.5px,1px)){:root{--band:round(up,calc(var(--veilig) * 1.25),1px)}}
 body{box-sizing:border-box;padding-top:var(--band)}
-html{background:linear-gradient(180deg,#0A341E 0,#0A341E calc(var(--veilig) * .75),calc(var(--veilig) * .95),var(--band-onder) calc(var(--band) + 1px),#ECE5D7 calc(var(--band) + 1px)) top/100% 100% no-repeat,#ECE5D7}
+html{background:linear-gradient(180deg,#0A341E 0,#0A341E calc(var(--veilig) * .75),calc(var(--veilig) * .95),var(--band-onder) calc(var(--band) + 1px),#FFFFFF calc(var(--band) + 1px)) top/100% 100% no-repeat,#FFFFFF}
 body{background:transparent}
 /* Terugveren bovenin: wat boven de pagina zichtbaar wordt, is groen. */
 @media (max-width:599px){html{background-color:#0A341E}}

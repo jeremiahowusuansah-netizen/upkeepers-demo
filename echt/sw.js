@@ -4,7 +4,7 @@
 // Afweging (r. 1383 in Probeersels, "startscherm cachen"): online haalt hij altijd eerst de nieuwste versie,
 // zodat een push op GitHub meteen zichtbaar is; duurt dat langer dan WACHT ms of is er geen netwerk,
 // dan opent de laatst bewaarde versie.
-const APP = 'upk-echt-v4';
+const APP = 'upk-echt-v5';
 const LOS = 'upk-echt-los-v1';
 const WACHT = 2500;
 const KERN = ['app.html', 'config.js', 'echt.js', 'dcplayer.js', 'bundel.js', 'manifest.webmanifest', 'woning-voor.webp', 'woning-dossier.webp', 'woning-breed.webp', 'woning-pas.webp', '3d/index.html', '3d/woning.js', 'icoon-32.png', 'icoon-180.png', 'icoon-192.png', 'icoon-512.png'];
