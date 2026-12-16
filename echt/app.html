@@ -8,7 +8,7 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#0A341E">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="upkeepers">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.webmanifest">
@@ -41,6 +41,12 @@ body{background:transparent}
    bovenrand van een app op het beginscherm en kleurt die met de achtergrondkleur van html (WebKit 324438 en 332418). Wit gaf grijs over het groen; met dit groen
    blijft de balk effen. De kleur zet het script hieronder, alleen op een iPhone waar de app het hele scherm vult; anders blijft hij wit, zodat de groene balk
    onderaan van 13-12 nooit terugkomt. Je ziet hem verder nergens: het verloop hierboven en het scherm dekken de hele pagina. */
+/* 16-12-2026, bovenkant zoals zijn dashboard Wacht op jou ("Het moet gewoon zijn wat het dus bij die dashboard is"): status-bar-style default, dus geen eigen balk;
+   de pagina begint onder de klok (veilige zone 0) en iOS geeft de klok de kleur van #klok, een strook die zelf niets tekent (background-clip:text):
+   wit, en op een scherm met een groene bovenkant (Home, inloggen, Lidmaatschap) groen; dcplayer.js, zetKlok, zet de kleur. iOS legt deze instelling vast
+   als de app op het beginscherm komt: een icoon van vóór 16-12 houdt de groene band hierboven tot het opnieuw is toegevoegd. */
+#klok{position:fixed;top:0;left:0;right:0;height:12px;background-clip:text;-webkit-background-clip:text;color:transparent;pointer-events:none;z-index:2147483000}
+#klok[hidden]{display:none}
 *{scrollbar-width:none}
 *::-webkit-scrollbar{display:none;width:0;height:0}
 a,button{-webkit-tap-highlight-color:transparent}
@@ -71,6 +77,7 @@ button{touch-action:manipulation}
 <body>
 <div id="helmet"></div>
 <div id="app"></div>
+<div id="klok" aria-hidden="true" hidden></div>
 <script>
   // Altijd de nieuwste versie laden. config.js en echt.js eerst: die bepalen of dit de echte app is en waar hij opent.
   const v = Date.now();

@@ -6,7 +6,7 @@
 <!-- 06-12-2026: zelfde statusbalk als de app (black-translucent, witte klok); de pagina liep al onder de balk door (env(safe-area-inset-top)). -->
 <meta name="theme-color" content="#0A341E">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="upkeepers">
 <title>Jouw woning in 3D</title>
 <!-- Versie 3: eerst wat nodig is. Posterbeeld en three.js-modules vooraf ophalen (parallel, niet na elkaar), letters blokkeren de pagina niet. -->
@@ -142,6 +142,11 @@ body.open .apterug{opacity:0;pointer-events:none}
 .balk{position:fixed;left:0;right:0;top:0;height:var(--band);background:linear-gradient(#0A341E,#0A341E);pointer-events:none;z-index:11}
 body.lijst-open .balk{background:linear-gradient(180deg,#0A341E 0,#0A341E calc(var(--band) * .75),calc(var(--band) * .97),var(--creme) 100%)}
 .lijst{top:var(--band);padding-top:20px}
+/* 16-12-2026, bovenkant zoals het dashboard (status-bar-style default): iOS leest de kleur achter de klok van deze strook, die zelf niets tekent. Lucht bij de woning, crème bij de lijst.
+   Met een bestaand icoon (eigen groene balk, --band 62) schuift de strook buiten beeld. */
+#klok{display:none;position:fixed;top:calc(var(--band) * -1);left:0;right:0;height:12px;background-color:#A5A8C1;background-clip:text;-webkit-background-clip:text;color:transparent;pointer-events:none;z-index:12}
+@media (display-mode:standalone){#klok{display:block}}
+body.lijst-open #klok{background-color:var(--creme)}
 
 @media (min-width:820px){
   .blad{left:auto;top:16px;right:16px;bottom:16px;width:400px;max-height:none;border-radius:26px;transform:translateX(calc(100% + 32px))}
@@ -158,6 +163,7 @@ body.lijst-open .balk{background:linear-gradient(180deg,#0A341E 0,#0A341E calc(v
 
 <canvas id="overvloei" aria-hidden="true"></canvas>
 <div class="balk" aria-hidden="true"></div>
+<div id="klok" aria-hidden="true"></div>
 
 <button class="terug apterug" id="apterug" type="button" hidden>&larr; Terug</button>
 

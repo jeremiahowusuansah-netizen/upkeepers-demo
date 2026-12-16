@@ -219,7 +219,7 @@
   // de band onder de statusbalk van iOS (app.html, --band) is dan helemaal groen. Scrol je, dan gaat de onderkant van die band
   // geleidelijk naar het wit van de pagina (12-12-2026, was zand), en een vaste kop (Lidmaatschap) wordt doorzichtig (--groen, 1 -> 0), zodat er nooit hard
   // groen over tekst ligt. Op een licht scherm loopt de band van groen (achter de klok) zacht over in wit.
-  // theme-color blijft altijd het groen #0A341E (06-12-2026): met black-translucent staat de witte klok van iOS altijd op groen.
+  // theme-color blijft het groen #0A341E (06-12-2026), behalve in de stand zonder eigen balk: zie zetKlok.
   const GROEN = [10, 52, 30], WIT = [255, 255, 255];
   let bovenVak = null;
   function kleurBoven() {
@@ -244,6 +244,26 @@
       root.style.setProperty('--groen', String(Math.max(0, 1 - bovenVak.scrollTop / Math.min(tot, 160)).toFixed(3)));
     }
     if (document.documentElement.style.getPropertyValue('--band-onder') !== onder) document.documentElement.style.setProperty('--band-onder', onder);
+    zetKlok(root);
+  }
+  // Kleur achter de klok (16-12-2026, zoals het dashboard): alleen in de app op het beginscherm van een iPhone zonder eigen band (status-bar-style default).
+  // Groene bovenkant: precies de kleur van die bovenkant, en met scrollen mee naar wit. Licht scherm: de strook is wit; zonder strook legt iOS 27 er een grijze waas over.
+  // theme-color gaat mee voor iPhones met iOS vóór 26, die daar de kleur achter de klok uit halen.
+  function zetKlok(root) {
+    const klok = document.getElementById('klok');
+    if (!klok) return;
+    const aan = navigator.standalone === true && innerWidth < 600 && parseFloat(getComputedStyle(document.body).paddingTop) === 0;
+    let kleur = 'rgb(255,255,255)';
+    if (aan && bovenVak && root) {
+      const van = [11, 53, 32]; // #0B3520, de bovenste rij van Home, inloggen en Lidmaatschap
+      const [a, b] = (bovenVak.getAttribute('data-band') || '0 ' + (+bovenVak.getAttribute('data-boven-tot') || 300)).split(' ').map(Number);
+      const t = Math.max(0, Math.min(1, (bovenVak.scrollTop - a) / (b - a)));
+      if (t < 1) kleur = 'rgb(' + van.map((c, i) => Math.round(c + (WIT[i] - c) * t)).join(',') + ')';
+    }
+    klok.hidden = !aan;
+    if (!aan) return;
+    klok.style.backgroundColor = kleur;
+    document.querySelector('meta[name="theme-color"]').content = kleur;
   }
 
   // ---------- kleine DOM-morph, zodat animaties, scroll en focus blijven staan ----------
