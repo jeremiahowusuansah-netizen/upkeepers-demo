@@ -136,12 +136,11 @@ body.kaal .kop,body.kaal .lijstknop,body.kaal #markeringen,body.kaal .meter{disp
 body.app .kop{top:calc(env(safe-area-inset-top) + 68px)}
 body.open .apterug{opacity:0;pointer-events:none}
 /* Statusbalk (06-12-2026): met black-translucent is de klok van iOS wit. Boven de lichte lucht een groene band ter hoogte van de veilige
-   zone (de veilige zone plus een kwart, hooguit tot de bovenkant van Terug), die zacht overloopt in de woning; zonder veilige zone (browser, desktop) is hij 0 hoog.
+   zone, precies zo hoog als de statusbalk en zonder doorzichtige fade, zoals in de rest van de app (16-12-2026, was een kwart hoger). Als verloop geschreven, niet als effen kleur: met een effen kleur liet Chromium onderaan de woning een even hoge donkere strook leeg; zonder veilige zone (browser, desktop) is hij 0 hoog.
    De lijst begint onder de band (er schuift geen tekst onder de klok) en de band loopt dan over in het crème van de lijst. */
-:root{--band:min(calc(env(safe-area-inset-top,0px) * 1.25),calc(env(safe-area-inset-top,0px) + 14px))}
-@supports (width:round(up,1.5px,1px)){:root{--band:round(up,min(calc(env(safe-area-inset-top,0px) * 1.25),calc(env(safe-area-inset-top,0px) + 14px)),1px)}}
-.balk{position:fixed;left:0;right:0;top:0;height:var(--band);background:linear-gradient(180deg,#0A341E 0,#0A341E calc(env(safe-area-inset-top,0px) * .75),rgba(10,52,30,0) 100%);pointer-events:none;z-index:11}
-body.lijst-open .balk{background:linear-gradient(180deg,#0A341E 0,#0A341E calc(env(safe-area-inset-top,0px) * .75),calc(env(safe-area-inset-top,0px) * .95),var(--creme) 100%)}
+:root{--band:env(safe-area-inset-top,0px)}
+.balk{position:fixed;left:0;right:0;top:0;height:var(--band);background:linear-gradient(#0A341E,#0A341E);pointer-events:none;z-index:11}
+body.lijst-open .balk{background:linear-gradient(180deg,#0A341E 0,#0A341E calc(var(--band) * .75),calc(var(--band) * .97),var(--creme) 100%)}
 .lijst{top:var(--band);padding-top:20px}
 
 @media (min-width:820px){
