@@ -37,6 +37,10 @@ body{background:transparent}
 /* 13-12-2026: geen groen meer achter de pagina op een telefoon. Op de iPhone (app op het beginscherm) is het scherm onderaan korter dan de telefoon;
    daar werd dit groen zichtbaar als een dikke balk onder de menubalk (Jeremiah: "aan de onderkant van de webapp een hele dikke groene balk").
    De groene band achter de klok blijft: die komt uit de verloop-achtergrond hierboven. Was: @media (max-width:599px){html{background-color:#0A341E}}. */
+/* 16-12-2026, grijze waas op de balk boven weg (Jeremiah: "Ja die grijze waas vond ik dus ook echt niet nice. Graag weghalen"). iOS 27 legt zelf een waas over de
+   bovenrand van een app op het beginscherm en kleurt die met de achtergrondkleur van html (WebKit 324438 en 332418). Wit gaf grijs over het groen; met dit groen
+   blijft de balk effen. De kleur zet het script hieronder, alleen op een iPhone waar de app het hele scherm vult; anders blijft hij wit, zodat de groene balk
+   onderaan van 13-12 nooit terugkomt. Je ziet hem verder nergens: het verloop hierboven en het scherm dekken de hele pagina. */
 *{scrollbar-width:none}
 *::-webkit-scrollbar{display:none;width:0;height:0}
 a,button{-webkit-tap-highlight-color:transparent}
@@ -47,6 +51,16 @@ button{touch-action:manipulation}
 /* Ronde 3 (06-12-2026): Groter is geen zoom van 110 % meer (die schoof de opmaak op de iPhone op), maar een grotere letter: zie dcplayer.js, leesbaarheid. */
 </style>
 <script>
+  // Alleen op een iPhone vanaf het beginscherm (navigator.standalone bestaat alleen op iOS) en alleen als de app het hele scherm vult: groen achter de pagina,
+  // de kleur waarmee iOS zijn waas over de statusbalk tint. Is de app korter dan de telefoon (start, toetsenbord, gedraaid), dan wit. iOS meldt de hoogte niet
+  // altijd met resize, daarom na de start en na terugkomen een paar seconden lang kijken. Raakt alleen deze kleur, nooit de maten.
+  if (navigator.standalone === true) {
+    let klok;
+    const kleur = () => { const k = innerWidth < 600 && screen.height - innerHeight <= 1 ? '#0A341E' : ''; const st = document.documentElement.style; if (kleur.nu !== k) st.backgroundColor = kleur.nu = k; };
+    const kijk = () => { clearInterval(klok); kleur(); let n = 0; klok = setInterval(() => { kleur(); if (++n >= 50) clearInterval(klok); }, 100); };
+    kijk(); addEventListener('resize', kijk); addEventListener('pageshow', kijk); document.addEventListener('visibilitychange', kijk);
+    document.addEventListener('focusin', kijk); document.addEventListener('focusout', kijk);
+  }
   window.UPK = { woningtype: 'tussenwoning' };
   try { const t = localStorage.getItem('upk-woningtype'); if (t) window.UPK.woningtype = t; } catch (e) {}
   try { const g = localStorage.getItem('upk-tekst'); if (g) window.UPK.tekst = g; } catch (e) {}
