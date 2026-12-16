@@ -24,9 +24,13 @@ html,body{margin:0;background:#FFFFFF;-webkit-text-size-adjust:100%}
    tot net onder de klok en daarna een zachte overgang naar wat eronder staat (--band-onder): wit op lichte schermen (12-12-2026, was zand), groen bovenaan
    een groene kop (dcplayer.js, zetBoven). De overgang ligt in de band zelf, nooit over tekst. Zonder veilige zone (desktop, Android,
    Safari in de browser) is de band 0 en verandert er niets. */
-/* 16-12-2026, balken terug naar de goede stand: de balk boven is precies de statusbalk (was een kwart hoger), en --tekort vult onderaan
-   het stuk dat de iPhone het scherm te kort geeft, zodat de menubalk weer op de rand staat (--vul: nooit meer dan de statusbalk hoog is, dus 0 op Android en desktop). */
-:root{--veilig:env(safe-area-inset-top,0px);--band:var(--veilig);--tekort:0px;--vul:min(var(--tekort),var(--veilig));--band-onder:#FFFFFF}
+/* 16-12-2026, balken terug naar de goede stand: de balk boven is precies de statusbalk (was een kwart hoger). */
+:root{--veilig:env(safe-area-inset-top,0px);--band:var(--veilig);--band-onder:#FFFFFF}
+/* Menubalk op de rand (16-12-2026, tweede poging). Op iOS 26 is een app op het beginscherm een statusbalk te kort zolang de pagina korter is dan de telefoon;
+   is de pagina even hoog als de telefoon, dan geeft iOS het volle scherm (frappe-ui 1284, clear-skies-portal 91, WebKit 301108 en 313800). Dat is al wat hier gebeurt.
+   Nooit zelf pixels bij de hoogte van de app optellen: iOS meldt de nieuwe hoogte niet altijd met resize, en dan telt de statusbalk dubbel
+   (cache v9: menubalk 62 px te laag, schermafbeelding van Jeremiah 16-12 11:00). */
+@media (display-mode:standalone){html{min-height:min(100lvh,calc(100% + var(--veilig)))}}
 body{box-sizing:border-box;padding-top:var(--band)}
 html{background:linear-gradient(180deg,#0A341E 0,#0A341E calc(var(--veilig) * .75),calc(var(--veilig) * .97),var(--band-onder) calc(var(--band) + 1px),#FFFFFF calc(var(--band) + 1px)) top/100% 100% no-repeat,#FFFFFF}
 body{background:transparent}
@@ -38,25 +42,11 @@ body{background:transparent}
 a,button{-webkit-tap-highlight-color:transparent}
 button{touch-action:manipulation}
 /* Fix 2 (05-12-2026): geen maximum op een telefoon; bij 430 px bleef op een iPhone Pro Max (440 pt) links en rechts een streepje van 5 px zand zichtbaar. */
-.dc-tel{width:100%!important;max-width:none!important;height:calc(100vh + var(--vul) - var(--band))!important;height:calc(100dvh + var(--vul) - var(--band))!important;max-height:none!important;margin:0 auto!important}
+.dc-tel{width:100%!important;max-width:none!important;height:calc(100vh - var(--band))!important;height:calc(100dvh - var(--band))!important;max-height:none!important;margin:0 auto!important}
 @media (min-width:600px){.dc-tel{max-width:390px!important;max-height:844px!important;margin:24px auto!important;border-radius:36px;box-shadow:0 30px 80px -40px rgba(10,52,30,.45)}}
 /* Ronde 3 (06-12-2026): Groter is geen zoom van 110 % meer (die schoof de opmaak op de iPhone op), maar een grotere letter: zie dcplayer.js, leesbaarheid. */
 </style>
 <script>
-  // Alleen op een iPhone vanaf het beginscherm (navigator.standalone bestaat alleen daar), rechtop: hoeveel is het scherm van de app korter dan de telefoon? Meer dan 70 px is iets anders (toetsenbord).
-  (function () {
-    let vangnet;
-    const meet = () => {
-      const t = navigator.standalone === true && innerHeight > innerWidth ? screen.height - innerHeight : 0;
-      const zet = (px) => document.documentElement.style.setProperty('--tekort', px + 'px');
-      clearTimeout(vangnet);
-      zet(t > 0 && t <= 70 ? t : 0);
-      // Vangnet: is de pagina zo hoog als de telefoon, dan geeft iOS de volle hoogte terug (en wordt t 0). Gebeurt dat niet, dan tekent
-      // iOS die strook niet en zou de menubalk worden afgesneden (WebKit-bug 313800): dan terug naar de plek van vóór 16-12-2026.
-      if (t > 0) vangnet = setTimeout(() => { if (screen.height - innerHeight > 0) zet(0); }, 1500);
-    };
-    meet(); addEventListener('resize', meet);
-  })();
   window.UPK = { woningtype: 'tussenwoning' };
   try { const t = localStorage.getItem('upk-woningtype'); if (t) window.UPK.woningtype = t; } catch (e) {}
   try { const g = localStorage.getItem('upk-tekst'); if (g) window.UPK.tekst = g; } catch (e) {}
